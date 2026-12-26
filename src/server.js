@@ -162,9 +162,28 @@ export function createServer({
 				body = {};
 			}
 			const queued = commands.push(name, { action: "abort" });
+			// 中止是终态：目标和监管关系一起解除，之后这个会话再来回合也不打扰监工
+			store.upsert(name, { objective: null, supervised: false });
 			// 和其它处置一样记一笔：谁、什么时候、为什么决定中止
 			store.setJudged(name, { decision: "abort", reason: String(body.reason || ""), at: Date.now(), by: "supervisor" });
 			return json(res, 200, { ok: true, queued, decision: "abort" });
+		}
+
+		// 监工登记目标：从这里起这个会话每回合结束都来问一次。
+		// 目标只进台账，不进模型上下文（模型不该为"记得目标"花注意力）。
+		if (req.method === "POST" && /^\/api\/tasks\/[^/]+\/supervise$/.test(p)) {
+			const name = decodeURIComponent(p.split("/")[3]);
+			if (!store.get(name)) return json(res, 404, { ok: false, error: "not found" });
+			let body = {};
+			try {
+				body = JSON.parse(await readBody(req));
+			} catch {
+				body = {};
+			}
+			const objective = String(body.objective || "").trim();
+			if (!objective) return json(res, 400, { ok: false, error: "objective required" });
+			store.upsert(name, { objective, supervised: true, judged: null });
+			return json(res, 200, { ok: true, name, objective });
 		}
 
 		// 监工判断：keep（放过工具卡住）/ continue（让模型继续干）/ done（确认目标完成）
@@ -188,6 +207,8 @@ export function createServer({
 			if (action === "done") {
 				commands.push(name, { action: "done" });
 				store.setJudged(name, { decision: "done", reason: String(body.reason || ""), at: Date.now(), by: "supervisor" });
+				// 目标留着当记录（谁做完了什么），但不再监管
+				store.upsert(name, { supervised: false });
 				store.setState(name, "idle", null);
 				return json(res, 200, { ok: true, name, decision: "done" });
 			}

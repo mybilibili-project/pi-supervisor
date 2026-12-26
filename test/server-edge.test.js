@@ -98,3 +98,115 @@ describe("问题队列上限", () => {
 		}
 	});
 });
+
+describe("监工登记目标（supervise 端点）", () => {
+	test("登记后台账里有目标，judged 清空", async () => {
+		const d = await bootDaemon();
+		try {
+			await post(d.base, "/api/report", { name: "pi-a", event: "register" });
+			await post(d.base, "/api/tasks/pi-a/keep", { reason: "先放过" });
+
+			const r = await post(d.base, "/api/tasks/pi-a/supervise", { objective: "把 x.txt 改成 hello" });
+			assert.equal(r.status, 200);
+			const t = (await get(d.base, "/api/tasks/pi-a")).json;
+			assert.equal(t.objective, "把 x.txt 改成 hello");
+			assert.equal(t.judged, null, "换了目标，上一次的处置不该粘着");
+		} finally {
+			await d.close();
+		}
+	});
+
+	test("空目标 → 400", async () => {
+		const d = await bootDaemon();
+		try {
+			await post(d.base, "/api/report", { name: "pi-a", event: "register" });
+			const r = await post(d.base, "/api/tasks/pi-a/supervise", { objective: "   " });
+			assert.equal(r.status, 400);
+		} finally {
+			await d.close();
+		}
+	});
+
+	test("没这个会话 → 404", async () => {
+		const d = await bootDaemon();
+		try {
+			const r = await post(d.base, "/api/tasks/ghost/supervise", { objective: "x" });
+			assert.equal(r.status, 404);
+		} finally {
+			await d.close();
+		}
+	});
+
+	test("登记目标之后，这个会话的下一个回合就上报异常", async () => {
+		const d = await bootDaemon();
+		try {
+			await post(d.base, "/api/report", { name: "pi-a", event: "register" });
+			await post(d.base, "/api/tasks/pi-a/supervise", { objective: "跑通测试" });
+			await post(d.base, "/api/report", { name: "pi-a", event: "round", rounds: 1, text: "改完了" });
+
+			const { json } = await get(d.base, "/api/anomalies?wait=0");
+			assert.equal(json.anomalies.length, 1);
+			assert.equal(json.anomalies[0].scenario, "round-review");
+			assert.match(json.anomalies[0].detail, /第 1 回合/);
+		} finally {
+			await d.close();
+		}
+	});
+});
+
+describe("监管关系的生与死", () => {
+	test("supervise → round 报警；done → 再来回合也不再打扰", async () => {
+		const d = await bootDaemon();
+		try {
+			await post(d.base, "/api/report", { name: "pi-a", event: "register" });
+			await post(d.base, "/api/tasks/pi-a/supervise", { objective: "跑通测试" });
+			await post(d.base, "/api/report", { name: "pi-a", event: "round", rounds: 1, text: "改完了" });
+			assert.equal((await get(d.base, "/api/anomalies?wait=0")).json.anomalies.length, 1);
+
+			await post(d.base, "/api/tasks/pi-a/done", { reason: "收工" });
+			await post(d.base, "/api/report", { name: "pi-a", event: "round", rounds: 2, text: "又干了一回合" });
+
+			const { json } = await get(d.base, "/api/anomalies?wait=0");
+			assert.equal(json.anomalies.length, 0, "done 之后不该再报回合");
+			const t = (await get(d.base, "/api/tasks/pi-a")).json;
+			assert.equal(t.objective, "跑通测试", "目标留着当记录");
+			assert.equal(t.supervised, false);
+		} finally {
+			await d.close();
+		}
+	});
+
+	test("abort → 目标和监管一起解除", async () => {
+		const d = await bootDaemon();
+		try {
+			await post(d.base, "/api/report", { name: "pi-a", event: "register" });
+			await post(d.base, "/api/tasks/pi-a/supervise", { objective: "跑通测试" });
+			await post(d.base, "/api/tasks/pi-a/abort", { reason: "跑偏了" });
+			await post(d.base, "/api/report", { name: "pi-a", event: "round", rounds: 2, text: "还在干" });
+
+			assert.equal((await get(d.base, "/api/anomalies?wait=0")).json.anomalies.length, 0);
+			const t = (await get(d.base, "/api/tasks/pi-a")).json;
+			assert.equal(t.objective, null);
+			assert.equal(t.supervised, false);
+		} finally {
+			await d.close();
+		}
+	});
+
+	test("再登记一次目标 → 监管恢复", async () => {
+		const d = await bootDaemon();
+		try {
+			await post(d.base, "/api/report", { name: "pi-a", event: "register" });
+			await post(d.base, "/api/tasks/pi-a/supervise", { objective: "第一件事" });
+			await post(d.base, "/api/tasks/pi-a/done", {});
+			await post(d.base, "/api/tasks/pi-a/supervise", { objective: "第二件事" });
+			await post(d.base, "/api/report", { name: "pi-a", event: "round", rounds: 1, text: "开始第二件事" });
+
+			const { json } = await get(d.base, "/api/anomalies?wait=0");
+			assert.equal(json.anomalies.length, 1);
+			assert.equal((await get(d.base, "/api/tasks/pi-a")).json.supervised, true);
+		} finally {
+			await d.close();
+		}
+	});
+});

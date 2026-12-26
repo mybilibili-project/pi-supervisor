@@ -113,7 +113,7 @@ describe("未知事件", () => {
 });
 
 describe("会话退出", () => {
-	test("bye：状态 exited，清掉工具和阻塞，目标置空", () => {
+	test("bye：状态 exited，清掉工具和阻塞，监管解除但目标留作记录", () => {
 		const store = boot();
 		ingest(store, { name: "pi-a", event: "register", objective: "g" }, 0);
 		ingest(store, { name: "pi-a", event: "tool_start", toolName: "bash" }, 1);
@@ -121,6 +121,7 @@ describe("会话退出", () => {
 		assert.equal(t.state, "exited");
 		assert.equal(t.tool, null);
 		assert.equal(t.blocker, null);
-		assert.equal(t.objective, null);
+		assert.equal(t.supervised, false, "退出即解除监管，不再上报回合");
+		assert.equal(t.objective, "g", "目标留着：监工回头要能看到这一轮干的是什么");
 	});
 });

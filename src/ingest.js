@@ -6,6 +6,7 @@ export function ingest(store, report, nowMs = Date.now()) {
 
 	const patch = {};
 	if (report.cwd) patch.cwd = report.cwd;
+	if (report.pid) patch.pid = report.pid;
 	if (report.agent) patch.agent = report.agent;
 	if (report.sessionId) patch.sessionId = report.sessionId;
 	if (report.sessionFile) patch.sessionFile = report.sessionFile;
@@ -56,23 +57,26 @@ export function ingest(store, report, nowMs = Date.now()) {
 		// 登记目标：目标只在监工台账里，模型侧不常驻
 		case "register":
 			patch.objective = String(report.objective || "");
+			patch.supervised = Boolean(report.objective);
 			patch.rounds = 0;
 			patch.lastAnomalyKey = null;
 			patch.state = "idle";
 			patch.blocker = null;
 			break;
 
-		// 会话退出：台账里标记一下，否则监工会对着已经关掉的会话下令
+		// 会话退出：台账里标记一下，否则监工会对着已经关掉的会话下令。
+		// 目标留着当记录（这一轮干完的是什么），监管关系解除，之后不再上报回合。
 		case "bye":
 			patch.state = "exited";
 			patch.lastAnomalyKey = null;
 			patch.tool = null;
 			patch.blocker = null;
-			patch.objective = null;
+			patch.supervised = false;
 			break;
 
 		case "release":
 			patch.objective = null;
+			patch.supervised = false;
 			patch.lastAnomalyKey = null;
 			patch.state = "idle";
 			patch.blocker = null;

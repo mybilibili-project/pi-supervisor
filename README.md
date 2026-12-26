@@ -66,6 +66,7 @@ node src/index.js review pi-01a28d3b   # 给监工看的材料
 |---|---|
 | `status` | 全部会话 |
 | `blocked` | 只看有问题的 |
+| `supervise <name> "目标"` | **登记目标**：从这里起这个会话每回合结束都来问你（目标只进台账，不进模型上下文） |
 | `watch` | **一直等**到有新问题才返回（一次请求 = 一次等待）；`watch 0` 看现状 |
 | `review <name>` | 问题详情 + 可用命令 |
 | `abort <name> "原因"` | **中止**：杀进程树；空闲会话则只终止监管 |
@@ -126,7 +127,7 @@ cp -r plugins/pi/pi-supervisor ~/.pi/agent/extensions/pi-supervisor
 ## 测试
 
 ```bash
-npm test              # 168 个用例
+npm test              # 178 个用例
 ```
 
 ## 旧代码

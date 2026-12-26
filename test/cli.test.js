@@ -31,6 +31,12 @@ describe("CLI", () => {
 		assert.match(r.stdout + r.stderr, /done/);
 	});
 
+	test("supervise 缺目标 → 打用法并退出 1", async () => {
+		const r = await cli(["supervise"]);
+		assert.equal(r.code, 1);
+		assert.match(r.stdout + r.stderr, /supervise <name>/);
+	});
+
 	test("调度台没起 → 明确报错并退出 2（不是静默）", async () => {
 		const r = await cli(["status"], { SUPERVISOR_URL: "http://127.0.0.1:1" });
 		assert.equal(r.code, 2);

@@ -38,16 +38,19 @@ export default function (pi) {
 	let streamRetry = null;
 	let retryMs = RETRY_MIN_MS;
 	let shuttingDown = false;
-	// 监工会话自身不受监管：不报、不接命令
-	const supervised = name && name === (process.env.SUPERVISOR_SELF || "");
+	// 监工会话自身不受监管：不报、不接命令。
+	// SUPERVISOR_SELF 可以填会话名，也可以填会话文件路径。
+	const SELF = process.env.SUPERVISOR_SELF || "";
+	const isSelf = () => !!name && (name === SELF || (!!sessionFile && sessionFile === SELF));
+	const supervised = () => !name || isSelf();
 
 	async function report(payload) {
-		if (!name || supervised) return;
+		if (supervised()) return;
 		try {
 			const res = await fetch(`${BASE}/api/report`, {
 				method: "POST",
 				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ name, sessionId, sessionFile, cwd, agent: "pi", ...payload }),
+				body: JSON.stringify({ name, sessionId, sessionFile, cwd, pid: process.pid, agent: "pi", ...payload }),
 			});
 			const body = await res.json().catch(() => null);
 			if (body?.commands?.length) runCommands(body.commands);
@@ -61,7 +64,7 @@ export default function (pi) {
 	 * 空闲时零定时器；只有在连接真的断了才按退避重连（1s → 2s → … → 30s）。
 	 */
 	async function ensureStream() {
-		if (supervised || !name || shuttingDown || streamAbort) return;
+		if (supervised() || shuttingDown || streamAbort) return;
 		const ac = new AbortController();
 		streamAbort = ac;
 		try {
@@ -245,8 +248,10 @@ export default function (pi) {
 			liveCtx = ctx;
 			ensureStream();
 			await report({ event: "settled", text: lastText });
-			// 回合真正结束（模型停了，控制权交还）→ 交给监工看要不要继续
-			if (objective) await report({ event: "round", objective, text: lastText, rounds: ++rounds });
+			// 回合真正结束（模型停了，控制权交还）→ 交给监工看要不要继续。
+			// 不管插件自己有没有目标都要报：目标归台账管（监工可以在 CLI 侧登记），
+			// 插件不该替调度台判断"这个回合值不值得看"。
+			await report({ event: "round", text: lastText, rounds: ++rounds });
 		} catch {
 			/* 忽略 */
 		}

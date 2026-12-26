@@ -6,7 +6,8 @@ export default {
 	label: "回合结束，是否继续",
 	trigger: "event",
 	on: "round",
-	requires: (t) => Boolean(t?.objective),
+	// 只有"正在被监管"的会话才打扰监工：done 过的会话保留目标当记录，但不再问
+	requires: (t) => Boolean(t?.objective) && t?.supervised !== false,
 	subject: (t) => t.rounds || 1,
 	detail: (t) => `第 ${t.rounds || 1} 回合结束，等监工判断是否继续`,
 	review: (t) => {

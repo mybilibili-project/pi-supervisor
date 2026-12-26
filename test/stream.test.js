@@ -137,6 +137,25 @@ describe("命令通道（SSE 推送）", () => {
 	});
 });
 
+describe("监工登记目标", () => {
+	test("supervise 之后台账有目标，且目标不进 agent 的命令通道（不塞模型上下文）", async () => {
+		const d = await bootDaemon();
+		try {
+			await post(d.base, "/api/report", { name: "pi-a", event: "register" });
+			const r = await cli(["supervise", "pi-a", "把 x.txt 改成 hello"], { SUPERVISOR_URL: d.base });
+			assert.equal(r.code, 0);
+			assert.match(r.stdout, /已纳入监管/);
+
+			const t = (await get(d.base, "/api/tasks/pi-a")).json;
+			assert.equal(t.objective, "把 x.txt 改成 hello");
+			const { json } = await get(d.base, "/api/commands?name=pi-a");
+			assert.equal(json.commands.length, 0, "目标只进台账，不往会话里推消息");
+		} finally {
+			await d.close();
+		}
+	});
+});
+
 describe("监工的一次 watch 就是一次等待", () => {
 	test("watch 不带参数：一直等，有异常就立刻返回", async () => {
 		const d = await bootDaemon();
@@ -159,6 +178,34 @@ describe("监工的一次 watch 就是一次等待", () => {
 			assert.match(out.join(""), /目标: 统一 seen/);
 		} finally {
 			if (child.exitCode === null) child.kill();
+			await d.close();
+		}
+	});
+
+	test("watch 打出来的就是监工要看的全部材料（目标 + 最后一条消息 + 能下什么令）", async () => {
+		const d = await bootDaemon();
+		try {
+			await post(d.base, "/api/report", { name: "pi-a", event: "register" });
+			await post(d.base, "/api/tasks/pi-a/supervise", { objective: "把 x.txt 改成 hello" });
+			await post(d.base, "/api/report", {
+				name: "pi-a",
+				event: "round",
+				rounds: 3,
+				text: "改好了，测试也过了。要不要提交？",
+			});
+
+			const r = await cli(["watch"], { SUPERVISOR_URL: d.base });
+			assert.equal(r.code, 0);
+			const out = r.stdout;
+			assert.match(out, /round-review/);
+			assert.match(out, /目标: 把 x.txt 改成 hello/);
+			assert.match(out, /第 3 回合/);
+			assert.match(out, /改好了，测试也过了/);
+			assert.match(out, /continue pi-a "下一步做什么"/);
+			assert.match(out, /done pi-a/);
+			assert.match(out, /abort pi-a/);
+			assert.doesNotMatch(out, /keep pi-a/, "回合场景没有 keep 这个选项");
+		} finally {
 			await d.close();
 		}
 	});

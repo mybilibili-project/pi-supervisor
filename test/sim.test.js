@@ -299,8 +299,14 @@ describe("会话退出与重连", () => {
 			await A.sessionShutdown();
 			await waitFor(async () => (await task(d.base, "pi-A")).state === "exited", { label: "exited" });
 			const t = await task(d.base, "pi-A");
-			assert.equal(t.objective, null, "退出后不再挂着目标");
+			assert.equal(t.supervised, false, "退出即解除监管");
+			assert.equal(t.objective, "目标一", "目标留作记录");
 			assert.equal(t.blocker, null);
+
+			// 退出之后就算还有回合上报，也不再打扰监工
+			await A.round({ text: "幽灵回合" });
+			await sleep(120);
+			assert.equal((await anomalies(d.base)).length, 1, "退出后不再产生回合异常");
 
 			// 同一个 name 重新连上来（新进程）
 			const A2 = await spawnAgent(d.base, "pi-A", { sessionId: "sid-1" });

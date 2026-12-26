@@ -88,6 +88,13 @@ if (cmd === "serve") {
 		process.exit(1);
 	}
 	console.log(buildReview(await apiGet(`/api/tasks/${encodeURIComponent(name)}`)));
+} else if (cmd === "supervise") {
+	// 登记目标：不用去被监管会话里敲 /supervise
+	const name = args[0];
+	const objective = args.slice(1).join(" ").trim();
+	if (!name || !objective) usage("supervise <name> \"目标\"");
+	await apiPost(`/api/tasks/${encodeURIComponent(name)}/supervise`, { objective });
+	console.log(`${name} 已纳入监管：${objective}`);
 } else if (cmd === "abort") {
 	const [name, ...rest] = args;
 	if (!name) {
@@ -134,12 +141,12 @@ if (cmd === "serve") {
 			} catch {
 				t = null;
 			}
-			console.log(t ? buildReview(t) : JSON.stringify(a, null, 2));
+			console.log(t ? buildReview(t, { scenario: a.scenario, detail: a.detail }) : JSON.stringify(a, null, 2));
 		}
 	}
 } else {
 	console.log(
-		"用法: pi-supervisor <serve|status|blocked|watch [秒]|review <name>|abort <name>|continue <name> \"指令\"|done <name>|keep <name> \"原因\">",
+		"用法: pi-supervisor <serve|status|blocked|watch [秒]|supervise <name> \"目标\"|review <name>|abort <name> \"原因\"|continue <name> \"指令\"|done <name>|keep <name> \"原因\">",
 	);
 	process.exit(1);
 }

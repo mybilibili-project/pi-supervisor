@@ -233,7 +233,7 @@ tool_execution_end   → deadlines.disarm(name)  // clearTimeout
 
 验证：
 
-- `npm test` —— 168 个用例通过
+- `npm test` —— 178 个用例通过
 
 已删除：
 
@@ -252,6 +252,24 @@ tool_execution_end   → deadlines.disarm(name)  // clearTimeout
 `task.lastAnomalyKey = "<场景>:<主体>"`（主体 = 工具调用 id 或回合号）。
 存在**独立字段**里，不放 blocker——blocker 会被 `settled` / `tool_end` 清掉，
 但同一个回合的重复上报仍必须吞掉。`register` / `release` / `bye` 会重置它。
+
+### 监管关系（supervised）
+
+台账里 `objective` 是**记录**，`supervised` 才是**是否还要打扰监工**：
+
+| 动作 | objective | supervised |
+|---|---|---|
+| `supervise <name> "目标"` / `/supervise` | 设为目标 | `true` |
+| `done` | 保留 | `false` |
+| `abort` | 清空 | `false` |
+| 会话退出（`bye`） | 保留 | `false` |
+
+`round-review` 的 `requires` 是 `objective && supervised !== false`。
+这样 done / abort / 退出的会话再来回合，也不会把监工叫起来。
+
+**插件不替调度台判断**"这个回合值不值得看"：它每个回合都上报 `round`，
+要不要报警由台账里的 `supervised` 决定。否则监工在 CLI 侧登记的目标，
+插件根本不知道（两条真相源）。
 
 ### 会话退出
 
