@@ -126,8 +126,12 @@ cp -r plugins/pi/pi-supervisor ~/.pi/agent/extensions/pi-supervisor
 
 ## 测试
 
+**e2e 全部 mock，绝不起真 pi 会话**（不调模型、不写会话文件）。
+多 agent 场景用进程内 `mock-pi.js` 驱动，子进程只允许是 node 自己。
+`test/no-real-pi.test.js` 会静态扫全目录：谁在测试里起真 pi，测试就红。
+
 ```bash
-npm test              # 178 个用例
+npm test              # 182 个用例
 ```
 
 ## 旧代码

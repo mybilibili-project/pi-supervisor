@@ -233,7 +233,7 @@ tool_execution_end   → deadlines.disarm(name)  // clearTimeout
 
 验证：
 
-- `npm test` —— 178 个用例通过
+- `npm test` —— 182 个用例通过
 
 已删除：
 
@@ -291,11 +291,15 @@ tool_execution_end   → deadlines.disarm(name)  // clearTimeout
 
 原则（与 agentlink 一致）：
 
-- **零真 pi、零真 token、零会话文件**——假扩展对象记录调用，不碰真实会话
+- **零真 pi、零真 token、零会话文件**——假扩展对象记录调用，不碰真实会话。
+  e2e / sim 全部走进程内 mock（`test/helpers/mock-pi.js` + `mock-supervisor.js`），
+  子进程只允许是 node 自己（CLI / daemon）。
+  `test/no-real-pi.test.js` 静态扫全目录兜底：谁在测试里起真 pi，测试直接红。
 - **动态端口**，不用 `Math.random()` 撞车
 - **可注入故障**：调度台没起、返回 500、`ctx.abort()` 抛 stale ctx、事件洪峰
 
-当前 35 个用例，覆盖：ingest / router / server / store 沙箱 / pi 扩展全链路 / 扩展鲁棒性。
+当前 182 个用例，覆盖：ingest / router / server / store 沙箱 / 场景表 / 截止时间 /
+命令通道（SSE）/ 真实 daemon 进程 / CLI / 渲染 / 多 agent 模拟 / 扩展鲁棒性。
 
 ## 10. 命令通道与派活（v0.2）
 
