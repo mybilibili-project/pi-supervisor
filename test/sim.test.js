@@ -1,5 +1,5 @@
 // sim.test.js —— 模拟两个（及以上）真 pi agent + 假监工，看监管链路是否成立。
-// 零真 pi、零真 token、零会话文件：假 agent 按真实事件顺序驱动真插件，真 HTTP 调度台。
+// 零真 pi、零真 token、零会话文件：假 agent 按真实事件顺序驱动真插件，真 HTTP 台账服务。
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { bootDaemon, get, post, sleep, waitFor } from "./helpers/server.js";
@@ -8,7 +8,7 @@ import { makeMockPi } from "./helpers/mock-pi.js";
 import { makeMockSupervisor } from "./helpers/mock-supervisor.js";
 
 let n = 0;
-/** 加载一份插件实例，并把它的名字/地址指向测试调度台 */
+/** 加载一份插件实例，并把它的名字/地址指向测试台账服务 */
 async function loadPlugin({ base, name }) {
 	process.env.SUPERVISOR_URL = base;
 	process.env.SUPERVISOR_NAME = name;
@@ -163,7 +163,7 @@ describe("监工不在的时候", () => {
 		}
 	});
 
-	test("调度台挂了：agent 继续跑，不抛错", async () => {
+	test("台账服务挂了：agent 继续跑，不抛错", async () => {
 		const d = await bootDaemon();
 		const A = await spawnAgent(d.base, "pi-A");
 		await A.supervise("目标");
@@ -527,13 +527,13 @@ describe("命令通道：推，不轮询", () => {
 		}
 	});
 
-	test("调度台重启后：插件自己重连，之后的指令照样到", async () => {
+	test("台账服务重启后：插件自己重连，之后的指令照样到", async () => {
 		const d = await bootDaemon();
 		const A = await spawnAgent(d.base, "pi-A");
 		await A.supervise("目标");
 		await d.close();
 
-		// 同一个端口再起一个调度台（模拟重启）
+		// 同一个端口再起一个台账服务（模拟重启）
 		const port = Number(new URL(d.base).port);
 		const { createServer } = await import("../src/server.js");
 		const { Store } = await import("../src/store.js");

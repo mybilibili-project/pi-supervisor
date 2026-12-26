@@ -41,7 +41,7 @@ export const get = (base, p) =>
 	fetch(base + p).then(async (r) => ({ status: r.status, json: await r.json() }));
 
 /**
- * 起一个隔离的调度台。纯内存台账 + 随机端口，互不干扰。
+ * 起一个隔离的台账服务。纯内存台账 + 随机端口，互不干扰。
  * hungMs 决定「工具卡住」的截止时间；测试里可以直接 deadlines.arm(name, ms) 触发。
  */
 export async function bootDaemon({ hungMs = 120_000 } = {}) {

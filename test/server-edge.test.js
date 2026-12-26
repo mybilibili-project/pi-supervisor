@@ -22,7 +22,7 @@ describe("HTTP 边界", () => {
 		try {
 			const r = await post(d.base, "/api/report", { name: "pi-a", event: "settled", text: "x".repeat(1_100_000) });
 			assert.equal(r.status, 413);
-			// 调度台还活着
+			// 台账服务还活着
 			const h = await get(d.base, "/healthz");
 			assert.equal(h.status, 200);
 		} finally {

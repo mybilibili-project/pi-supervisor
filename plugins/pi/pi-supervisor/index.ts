@@ -1,7 +1,7 @@
 // @ts-nocheck
 /**
  * pi-supervisor —— pi 扩展：只上报状态，只执行 abort。
- * 判断权不在插件、也不在调度台，而在监工（用 CLI 下令）。
+ * 判断权不在插件、也不在台账服务，而在监工（用 CLI 下令）。
  *
  * 设计约束（见 DESIGN.md）：
  * - 只上报状态、只执行 abort；不往会话里塞任何消息，不改请求行为
@@ -9,7 +9,7 @@
  * - 闭包不捕获 ctx：用模块级 liveCtx，防 stale ctx 崩溃（pi-retry-kit 2026-11-07 事故）
  *
  * 安装：拷到 ~/.pi/agent/extensions/，或 pi -e plugins/pi/pi-supervisor.js
- * 名字：环境变量 SUPERVISOR_NAME（调度台登记的名字）
+ * 名字：环境变量 SUPERVISOR_NAME（台账服务登记的名字）
  */
 const BASE = (process.env.SUPERVISOR_URL || "http://127.0.0.1:7788").replace(/\/+$/, "");
 /** 断线重连退避的起点/上限（不是轮询：连接活着的时候一个定时器都没有） */
@@ -55,12 +55,12 @@ export default function (pi) {
 			const body = await res.json().catch(() => null);
 			if (body?.commands?.length) runCommands(body.commands);
 		} catch {
-			// 调度台没起：静默，绝不影响 pi
+			// 台账服务没起：静默，绝不影响 pi
 		}
 	}
 
 	/**
-	 * 命令通道：一条常驻 SSE 连接，调度台有命令就往下推。
+	 * 命令通道：一条常驻 SSE 连接，台账服务有命令就往下推。
 	 * 空闲时零定时器；只有在连接真的断了才按退避重连（1s → 2s → … → 30s）。
 	 */
 	async function ensureStream() {
@@ -102,7 +102,7 @@ export default function (pi) {
 			streamAbort = null;
 		}
 		if (shuttingDown) return;
-		// 连接断了就重连（调度台重启、网络抖动都算）。
+		// 连接断了就重连（台账服务重启、网络抖动都算）。
 		// 退避只为了不在连不上时死循环：连上过一次就重置回 1s。
 		streamRetry = setTimeout(() => {
 			streamRetry = null;
@@ -174,7 +174,7 @@ export default function (pi) {
 	});
 
 	pi.on("session_shutdown", async () => {
-		// 会话退出：告诉调度台，否则台账里会留一堆已关闭的会话
+		// 会话退出：告诉台账服务，否则台账里会留一堆已关闭的会话
 		await report({ event: "bye" });
 		stopStream();
 		liveCtx = null;
@@ -250,7 +250,7 @@ export default function (pi) {
 			await report({ event: "settled", text: lastText });
 			// 回合真正结束（模型停了，控制权交还）→ 交给监工看要不要继续。
 			// 不管插件自己有没有目标都要报：目标归台账管（监工可以在 CLI 侧登记），
-			// 插件不该替调度台判断"这个回合值不值得看"。
+			// 插件不该替台账服务判断"这个回合值不值得看"。
 			await report({ event: "round", text: lastText, rounds: ++rounds });
 		} catch {
 			/* 忽略 */

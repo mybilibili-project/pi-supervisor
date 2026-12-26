@@ -1,4 +1,4 @@
-// stream.test.js —— 命令通道：一条常驻 SSE 连接，调度台主动推，不轮询。
+// stream.test.js —— 命令通道：一条常驻 SSE 连接，台账服务主动推，不轮询。
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";

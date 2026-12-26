@@ -47,7 +47,7 @@ export function ingest(store, report, nowMs = Date.now()) {
 			break;
 
 		case "settled":
-			// 一个回合真正结束（模型停了，控制权交还）。是否“做完”调度台不知道，也不猜。
+			// 一个回合真正结束（模型停了，控制权交还）。是否“做完”台账服务不知道，也不猜。
 			patch.tool = null;
 			patch.state = "idle";
 			patch.blocker = null;

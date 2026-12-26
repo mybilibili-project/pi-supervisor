@@ -14,13 +14,13 @@ function printTable(tasks) {
 	for (const line of renderTable(tasks)) console.log(line);
 }
 
-// 台账在内存里，CLI 自己读不到——所有查询都走调度台 HTTP。
+// 台账在内存里，CLI 自己读不到——所有查询都走台账服务 HTTP。
 async function apiGet(p) {
 	let res;
 	try {
 		res = await fetch(BASE + p);
 	} catch (e) {
-		console.error(`调度台没起（${BASE}）：${e?.message || e}`);
+		console.error(`台账服务没起（${BASE}）：${e?.message || e}`);
 		process.exit(2);
 	}
 	const body = await res.json().catch(() => ({}));
@@ -40,7 +40,7 @@ async function apiPost(p, payload) {
 			body: JSON.stringify(payload ?? {}),
 		});
 	} catch (e) {
-		console.error(`调度台没起（${BASE}）：${e?.message || e}`);
+		console.error(`台账服务没起（${BASE}）：${e?.message || e}`);
 		process.exit(2);
 	}
 	const body = await res.json().catch(() => ({}));

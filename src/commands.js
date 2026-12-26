@@ -1,5 +1,5 @@
-// 命令通道：调度台 → agent 进程。
-// 扩展保持一条常驻 SSE 连接，调度台有命令就往下推；调度台从不主动连 agent。
+// 命令信箱：台账服务 → agent 进程。
+// 扩展保持一条常驻 SSE 连接，有命令就往下推；台账服务从不主动连 agent。
 export class CommandQueue {
 	constructor() {
 		this.map = new Map();

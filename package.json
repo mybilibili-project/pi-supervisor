@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "pi 的本机调度员：谁在干活、谁卡死、谁该派活。",
+  "description": "pi 会话的台账服务：谁在干活、谁卡死；判断交给监工。",
   "bin": {
     "pi-supervisor": "src/index.js"
   },
@@ -17,7 +17,6 @@
   },
   "keywords": [
     "pi",
-    "dispatcher",
     "supervisor",
     "watchdog"
   ],

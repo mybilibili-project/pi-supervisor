@@ -1,4 +1,4 @@
-// serve.test.js —— 真起一个调度台进程：监听、接线（截止时间/事件场景）、优雅退出。
+// serve.test.js —— 真起一个台账服务进程：监听、接线（截止时间/事件场景）、优雅退出。
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -9,7 +9,7 @@ import { freePort, get, post, sleep, waitFor } from "./helpers/server.js";
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const CLI = path.join(ROOT, "src", "index.js");
 
-/** 起一个真调度台进程 */
+/** 起一个真台账服务进程 */
 async function startServe(extraEnv = {}) {
 	const port = await freePort();
 	const child = spawn(process.execPath, [CLI, "serve"], {

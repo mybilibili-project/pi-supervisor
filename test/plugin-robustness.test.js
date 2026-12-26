@@ -1,10 +1,10 @@
 // plugin-robustness.test.js —— 扩展在坏环境里绝不能弄崩 pi。
-// 覆盖：调度台没起、调度台返回 500、abort 撞 stale ctx、事件洪峰。
+// 覆盖：台账服务没起、台账服务返回 500、abort 撞 stale ctx、事件洪峰。
 import { test, describe, after } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { bootDaemon, freePort, get, post, waitFor, sleep } from "./helpers/server.js";
-import { makeFakePi } from "./helpers/fake-pi.js";
+import { makeMockPi } from "./helpers/mock-pi.js";
 
 let n = 0;
 const load = async () => (await import(`../plugins/pi/pi-supervisor/index.ts?r=${++n}`)).default;
@@ -14,13 +14,13 @@ after(async () => {
 	for (const fn of cleanups) await fn().catch(() => {});
 });
 
-test("调度台没起：所有事件静默失败，不抛", async () => {
+test("台账服务没起：所有事件静默失败，不抛", async () => {
 	const port = await freePort();
 	process.env.SUPERVISOR_URL = `http://127.0.0.1:${port}`;
 	process.env.SUPERVISOR_NAME = "pi-down";
 
 	const plugin = await load();
-	const fake = makeFakePi();
+	const fake = makeMockPi();
 	plugin(fake.pi);
 
 	await assert.doesNotReject(async () => {
@@ -32,7 +32,7 @@ test("调度台没起：所有事件静默失败，不抛", async () => {
 	});
 });
 
-test("调度台返回 500 / 非 JSON：静默失败，不抛", async () => {
+test("台账服务返回 500 / 非 JSON：静默失败，不抛", async () => {
 	const srv = http.createServer((req, res) => {
 		if (req.url === "/api/report") {
 			res.writeHead(500, { "content-type": "text/html" });
@@ -49,7 +49,7 @@ test("调度台返回 500 / 非 JSON：静默失败，不抛", async () => {
 	process.env.SUPERVISOR_NAME = "pi-500";
 
 	const plugin = await load();
-	const fake = makeFakePi();
+	const fake = makeMockPi();
 	plugin(fake.pi);
 
 	await assert.doesNotReject(async () => {
@@ -67,7 +67,7 @@ test("abort 撞 stale ctx：异常被吞掉，不崩", async () => {
 	process.env.SUPERVISOR_NAME = "pi-stale";
 
 	const plugin = await load();
-	const fake = makeFakePi();
+	const fake = makeMockPi();
 	fake.setAbortThrows(true); // 模拟 stale ctx
 	plugin(fake.pi);
 
@@ -94,7 +94,7 @@ test("idle 时收到 abort：不调 abort", async () => {
 	process.env.SUPERVISOR_NAME = "pi-idle";
 
 	const plugin = await load();
-	const fake = makeFakePi({ idle: true });
+	const fake = makeMockPi({ idle: true });
 	plugin(fake.pi);
 
 	await fake.fire("session_start");
@@ -118,7 +118,7 @@ test("事件洪峰：100 次 tool 起停不崩、台账最终一致", async () =
 	process.env.SUPERVISOR_NAME = "pi-flood";
 
 	const plugin = await load();
-	const fake = makeFakePi();
+	const fake = makeMockPi();
 	plugin(fake.pi);
 
 	await fake.fire("session_start");

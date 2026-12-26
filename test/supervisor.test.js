@@ -1,4 +1,4 @@
-// supervisor.test.js —— 调度台只记账；杀不杀由监工用 CLI 决定。
+// supervisor.test.js —— 台账服务只记账；杀不杀由监工用 CLI 决定。
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { Store } from "../src/store.js";
@@ -13,7 +13,7 @@ const boot = () => {
 	return { store, router };
 };
 
-describe("调度台只记账，不处置", () => {
+describe("台账服务只记账，不处置", () => {
 	test("工具卡住只标记 blocked，不 abort、不下发命令", () => {
 		const { store, router } = boot();
 		ingest(store, { name: "pi-a", event: "tool_start", toolName: "bash" }, 0);
@@ -23,7 +23,7 @@ describe("调度台只记账，不处置", () => {
 		assert.equal(t.state, "blocked");
 		assert.equal(t.blocker.kind, "tool-stuck");
 		assert.equal(t.blocks.length, 1);
-		assert.equal(t.abortedAt, undefined, "调度台绝不自己 abort");
+		assert.equal(t.abortedAt, undefined, "台账服务绝不自己 abort");
 	});
 
 	test("反复卡住只累加历史，仍然不自动处置", () => {

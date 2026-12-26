@@ -1,15 +1,15 @@
 // plugin-pi.test.js —— pi 扩展的沙箱测试。
-// 零真 pi、零真 token、零会话文件：假 ExtensionAPI + 真 HTTP 调度台 + 临时目录。
+// 零真 pi、零真 token、零会话文件：假 ExtensionAPI + 真 HTTP 台账服务 + 临时目录。
 // 结构照搬 agentlink 的 plugin-agents.test.js（假 pi 记录调用、动态端口、waitFor）。
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { bootDaemon, get, post, waitFor, sleep } from "./helpers/server.js";
-import { makeFakePi } from "./helpers/fake-pi.js";
+import { makeMockPi } from "./helpers/mock-pi.js";
 
 let n = 0;
 const load = async () => (await import(`../plugins/pi/pi-supervisor/index.ts?case=${++n}`)).default;
 
-describe("pi 扩展 → 调度台", () => {
+describe("pi 扩展 → 台账服务", () => {
 	let d;
 	before(async () => {
 		d = await bootDaemon();
@@ -22,7 +22,7 @@ describe("pi 扩展 → 调度台", () => {
 		process.env.SUPERVISOR_URL = d.base;
 		process.env.SUPERVISOR_NAME = "pi-s1";
 		const plugin = await load();
-		const fake = makeFakePi();
+		const fake = makeMockPi();
 		plugin(fake.pi);
 
 		await fake.fire("session_start");
@@ -44,7 +44,7 @@ describe("pi 扩展 → 调度台", () => {
 		process.env.SUPERVISOR_URL = d.base;
 		process.env.SUPERVISOR_NAME = "pi-s2";
 		const plugin = await load();
-		const fake = makeFakePi();
+		const fake = makeMockPi();
 		plugin(fake.pi);
 
 		await fake.fire("session_start");
@@ -76,7 +76,7 @@ describe("pi 扩展 → 调度台", () => {
 		process.env.SUPERVISOR_URL = d.base;
 		process.env.SUPERVISOR_NAME = "pi-s3";
 		const plugin = await load();
-		const fake = makeFakePi();
+		const fake = makeMockPi();
 		plugin(fake.pi);
 
 		await fake.fire("session_start");
@@ -95,7 +95,7 @@ describe("pi 扩展 → 调度台", () => {
 		process.env.SUPERVISOR_URL = d.base;
 		process.env.SUPERVISOR_NAME = "pi-s5";
 		const plugin = await load();
-		const fake = makeFakePi();
+		const fake = makeMockPi();
 		plugin(fake.pi);
 
 		await fake.fire("session_start");
@@ -116,7 +116,7 @@ describe("pi 扩展 → 调度台", () => {
 		process.env.SUPERVISOR_URL = d.base;
 		process.env.SUPERVISOR_NAME = "";
 		const plugin = await load();
-		const fake = makeFakePi();
+		const fake = makeMockPi();
 		plugin(fake.pi);
 
 		await fake.fire("session_start");
@@ -139,7 +139,7 @@ describe("把目标交给监工（/supervise）", () => {
 		process.env.SUPERVISOR_URL = d.base;
 		process.env.SUPERVISOR_NAME = "pi-g1";
 		const plugin = await load();
-		const fake = makeFakePi();
+		const fake = makeMockPi();
 		plugin(fake.pi);
 
 		await fake.fire("session_start");
@@ -174,7 +174,7 @@ describe("把目标交给监工（/supervise）", () => {
 		process.env.SUPERVISOR_URL = d.base;
 		process.env.SUPERVISOR_NAME = "pi-g2";
 		const plugin = await load();
-		const fake = makeFakePi();
+		const fake = makeMockPi();
 		plugin(fake.pi);
 
 		await fake.fire("session_start");
@@ -209,7 +209,7 @@ describe("目标不注入上下文（核心不变量）", () => {
 		process.env.SUPERVISOR_URL = d.base;
 		process.env.SUPERVISOR_NAME = "pi-n1";
 		const plugin = await load();
-		const fake = makeFakePi();
+		const fake = makeMockPi();
 		plugin(fake.pi);
 
 		await fake.fire("session_start");
@@ -226,7 +226,7 @@ describe("目标不注入上下文（核心不变量）", () => {
 		process.env.SUPERVISOR_URL = d.base;
 		process.env.SUPERVISOR_NAME = "pi-n2";
 		const plugin = await load();
-		const fake = makeFakePi();
+		const fake = makeMockPi();
 		plugin(fake.pi);
 
 		await fake.fire("session_start");
@@ -245,7 +245,7 @@ describe("目标不注入上下文（核心不变量）", () => {
 		process.env.SUPERVISOR_URL = d.base;
 		process.env.SUPERVISOR_NAME = "pi-n3";
 		const plugin = await load();
-		const fake = makeFakePi();
+		const fake = makeMockPi();
 		plugin(fake.pi);
 
 		await fake.fire("session_start");
@@ -281,7 +281,7 @@ describe("插件生命周期", () => {
 		process.env.SUPERVISOR_URL = d.base;
 		process.env.SUPERVISOR_NAME = "pi-l1";
 		const plugin = await load();
-		const fake = makeFakePi();
+		const fake = makeMockPi();
 		plugin(fake.pi);
 
 		await fake.fire("session_start");
@@ -300,7 +300,7 @@ describe("插件生命周期", () => {
 		assert.equal(fake.aborts.length, 0, "不该再调 abort");
 
 		const t = await get(d.base, "/api/tasks/pi-l1");
-		assert.equal(t.json.state, "exited", "会话退出要告诉调度台，否则台账里全是死会话");
+		assert.equal(t.json.state, "exited", "会话退出要告诉台账服务，否则台账里全是死会话");
 		assert.equal(t.json.tool, null);
 	});
 
@@ -308,7 +308,7 @@ describe("插件生命周期", () => {
 		process.env.SUPERVISOR_URL = d.base;
 		process.env.SUPERVISOR_NAME = "pi-l2";
 		const plugin = await load();
-		const fake = makeFakePi();
+		const fake = makeMockPi();
 		plugin(fake.pi);
 
 		await fake.fire("session_start");

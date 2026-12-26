@@ -1,4 +1,4 @@
-// cli.test.js —— CLI 的错误路径：没子命令打用法，调度台没起时报错退出（不静默）。
+// cli.test.js —— CLI 的错误路径：没子命令打用法，台账服务没起时报错退出（不静默）。
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -37,16 +37,16 @@ describe("CLI", () => {
 		assert.match(r.stdout + r.stderr, /supervise <name>/);
 	});
 
-	test("调度台没起 → 明确报错并退出 2（不是静默）", async () => {
+	test("台账服务没起 → 明确报错并退出 2（不是静默）", async () => {
 		const r = await cli(["status"], { SUPERVISOR_URL: "http://127.0.0.1:1" });
 		assert.equal(r.code, 2);
-		assert.match(r.stderr, /调度台没起/);
+		assert.match(r.stderr, /台账服务没起/);
 	});
 
-	test("写操作也报“调度台没起”并退出 2", async () => {
+	test("写操作也报“台账服务没起”并退出 2", async () => {
 		const r = await cli(["abort", "pi-x"], { SUPERVISOR_URL: "http://127.0.0.1:1" });
 		assert.equal(r.code, 2);
-		assert.match(r.stderr, /调度台没起/);
+		assert.match(r.stderr, /台账服务没起/);
 	});
 
 	test("缺参数 → 退出 1 并给用法", async () => {
@@ -58,10 +58,10 @@ describe("CLI", () => {
 	});
 });
 
-// ---- 有调度台时：各子命令端到端 ----
+// ---- 有台账服务时：各子命令端到端 ----
 import { bootDaemon, post, get } from "./helpers/server.js";
 
-describe("CLI 对着真调度台", () => {
+describe("CLI 对着真台账服务", () => {
 	test("status / blocked / review / abort / keep / continue / done 全链路", async () => {
 		const d = await bootDaemon();
 		const env = { SUPERVISOR_URL: d.base };
@@ -139,7 +139,7 @@ describe("CLI 的边界输出", () => {
 
 });
 
-// ---- 调度台返回异常：CLI 要报错退出，不静默 ----
+// ---- 台账服务返回异常：CLI 要报错退出，不静默 ----
 import http from "node:http";
 
 async function fakeServer(handler) {
@@ -148,7 +148,7 @@ async function fakeServer(handler) {
 	return { base: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((r) => server.close(r)) };
 }
 
-describe("CLI 对着坏调度台", () => {
+describe("CLI 对着坏台账服务", () => {
 	test("500 → 打印错误并退出 1", async () => {
 		const s = await fakeServer((req, res) => {
 			res.writeHead(500, { "content-type": "application/json" });

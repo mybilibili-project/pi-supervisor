@@ -7,9 +7,9 @@
 ## 四条铁律
 
 1. **插件只上报**。不往会话里塞消息、不改请求。
-2. **调度台只记账**。发现问题只写台账，永远不自动处置。
+2. **台账服务只记账**。发现问题只写台账，永远不自动处置。
 3. **只有监工能下令中止**。用 CLI，一条命令杀一个会话。
-4. **区分什么该落盘**。台账和问题队列是易失状态 → 内存。
+4. **台账是易失状态**。全内存、不落盘（重启即清空，见文末「已知缺口」）。
 
 ## 场景清单
 
@@ -23,7 +23,7 @@
 
 没有任何轮询：
 - 卡死靠**事件武装的一次性截止时间**（工具开始时挂一个，结束时取消）
-- 命令靠**常驻 SSE 连接**往下推（调度台有令就推，扩展不取）
+- 命令靠**常驻 SSE 连接**往下推（台账服务有令就推，扩展不取）
 - 监工的 `watch` 是一次**阻塞等待**，有异常才返回
 空闲时一个定时器都没有。
 
@@ -54,7 +54,7 @@ pi-01a28d3b   round-review  第 3 回合结束，等监工判断是否继续
 ## 快速开始
 
 ```bash
-node src/index.js serve      # 起调度台（默认 127.0.0.1:7788）
+node src/index.js serve      # 起台账服务（默认 127.0.0.1:7788）
 node src/index.js status     # 全部会话
 node src/index.js blocked    # 只看有问题的
 node src/index.js review pi-01a28d3b   # 给监工看的材料
@@ -81,7 +81,7 @@ node src/index.js review pi-01a28d3b   # 给监工看的材料
 
 ```bash
 pi-supervisor watch            # 1. 挂着等（没异常就一直等，不空转）
-pi-supervisor review <name>    # 2. 拿材料（含会话文件）
+pi-supervisor review <name>    # 2. 拿材料（目标 + agent 最后一条消息）
 pi-supervisor abort <name>     # 3a. 中止
 pi-supervisor keep <name> "原因"   # 3b. 放过
 ```
@@ -96,17 +96,22 @@ cp -r plugins/pi/pi-supervisor ~/.pi/agent/extensions/pi-supervisor
 
 它做三件事：**上报事件**、**执行 abort**、**执行 continue（注入监工给的一句指令）**。
 
-只有被显式登记的会话才归监工管，登记之外的会话行为和以前完全一样。
+每个会话都会上报自己的状态（不用配任何东西），但**只有登记了目标的会话才会来问监工**
+（`/supervise` 或 `pi-supervisor supervise`）。没登记的会话，插件只是安静地记台账。
 
 认名：`SUPERVISOR_NAME` 优先，没设就用会话 id 派生 `pi-<前8位>`。
-`SUPERVISOR_SELF` 指定的监工会话免检。
+`SUPERVISOR_SELF` 指定的监工会话免检（不报、不接命令）。
 
 ## 配置
 
 | 环境变量 | 默认 | 含义 |
 |---|---|---|
 | `SUPERVISOR_HUNG_MS` | `300000` | 工具卡住阈值（5 分钟） |
+| `SUPERVISOR_HOST` | `127.0.0.1` | 监听地址（只绑回环） |
 | `SUPERVISOR_PORT` | `7788` | 监听端口 |
+| `SUPERVISOR_URL` | `http://127.0.0.1:7788` | CLI 和插件连哪 |
+| `SUPERVISOR_NAME` | 会话 id 派生 `pi-<前8位>` | 插件用哪个名字上报 |
+| `SUPERVISOR_SELF` | 空 | 监工会话的名字或会话文件路径（免检） |
 
 ## HTTP API
 
@@ -134,14 +139,9 @@ cp -r plugins/pi/pi-supervisor ~/.pi/agent/extensions/pi-supervisor
 npm test              # 182 个用例
 ```
 
-## 旧代码
+## 已知缺口
 
-本仓库由旧 `mybilibili-web` 改造而来，旧代码在
-[`legacy/mybilibili-web`](https://github.com/mybilibili-project/pi-supervisor/tree/legacy/mybilibili-web) 分支。
-
-## 历史
-
-- `v0.3.0` 曾含 claude/codex/opencode/dsh 四家适配器
-- `v1.2.x` 曾有过自动 abort / 自动催办 / 超时兜底，全部撤销
-- `v2.0.0` 起：只记账，杀不杀由监工决定
-- `v2.2.0` 起：问题清单标准化，只剩「工具卡住」一种
+- **台账不落盘**：台账服务一重启，`objective` / `supervised` 全丢，
+  插件重连后静默不再报警（你以为还在监管，其实它已经不吭声了）
+- `status` 不显示 `supervised`
+- `continue` 没在真机（交互会话）上验证过

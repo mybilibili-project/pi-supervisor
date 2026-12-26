@@ -1,10 +1,11 @@
-// mock-pi.js —— 假 pi agent：按真实 pi 的事件顺序驱动扩展，用来模拟「两个 agent 并行」。
+// mock-pi.js —— 假 pi agent：按真实 pi 的事件顺序驱动扩展。
+// 单元级（只 fire 单个事件）和 sim 级（跑完整回合）都用这一个，别再造第二个假 pi。
 //
 // 真实顺序（packages/agent/src/agent-loop.ts）：
 //   session_start
 //   agent_start → turn_start → (tool_execution_start → tool_execution_end)* → turn_end → agent_settled
 // 卡死 = 工具起了但永远不结束、也永远不 settle。
-export function makeMockPi({ sessionId = "sid", cwd = "/work", idle = true } = {}) {
+export function makeMockPi({ sessionId = "sid-test", cwd = "/work/x", idle = false } = {}) {
 	const handlers = new Map();
 	const commands = new Map();
 	const sent = [];
@@ -41,7 +42,8 @@ export function makeMockPi({ sessionId = "sid", cwd = "/work", idle = true } = {
 
 	async function fire(event, payload = {}) {
 		const fn = handlers.get(event);
-		if (fn) await fn(payload, ctx);
+		if (!fn) return undefined;
+		return await fn(payload, ctx);
 	}
 
 	return {
