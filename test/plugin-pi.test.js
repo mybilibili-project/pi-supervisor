@@ -374,3 +374,54 @@ describe("绑定监工（/bind）", () => {
 		await d.close();
 	});
 });
+
+describe("投递：忙时攒着，空下来合并", () => {
+	test("忙的时候不塞进上下文，停下后把攒的合成一条", async () => {
+		const d = await bootDaemon();
+		process.env.SUPERVISOR_URL = d.base;
+		process.env.SUPERVISOR_NAME = "pi-w1";
+		const plugin = await load();
+		const fake = makeMockPi();
+		plugin(fake.pi);
+		await fake.fire("session_start");
+		await waitFor(() => (d.server.streams.get("pi-w1")?.size ?? 0) > 0, { label: "SSE 连上" });
+
+		// 忙起来了
+		await fake.fire("agent_start");
+		d.server.commands.push("pi-w1", { action: "wake", text: "第一条" });
+		d.server.commands.push("pi-w1", { action: "wake", text: "第二条" });
+		await sleep(150);
+		assert.equal(fake.sent.length, 0, "忙的时候一条都不许塞");
+
+		// 停下来 → 两条合成一条
+		await fake.fire("agent_settled");
+		await waitFor(() => fake.sent.length === 1, { label: "合并投递" });
+		assert.match(fake.sent[0].msg.content, /第一条/);
+		assert.match(fake.sent[0].msg.content, /第二条/);
+
+		// 投完又变忙，第二条不会紧跟着发出去
+		await sleep(100);
+		assert.equal(fake.sent.length, 1);
+
+		await fake.sessionShutdown();
+		await d.close();
+	});
+
+	test("空闲时立刻投", async () => {
+		const d = await bootDaemon();
+		process.env.SUPERVISOR_URL = d.base;
+		process.env.SUPERVISOR_NAME = "pi-w2";
+		const plugin = await load();
+		const fake = makeMockPi();
+		plugin(fake.pi);
+		await fake.fire("session_start");
+		await waitFor(() => (d.server.streams.get("pi-w2")?.size ?? 0) > 0, { label: "SSE 连上" });
+
+		d.server.commands.push("pi-w2", { action: "wake", text: "马上" });
+		await waitFor(() => fake.sent.length === 1, { label: "立刻投递" });
+		assert.equal(fake.sent[0].msg.content, "马上");
+
+		await fake.sessionShutdown();
+		await d.close();
+	});
+});

@@ -132,6 +132,13 @@ tool_execution_end   → deadlines.disarm(name)  // clearTimeout
 | `DELETE /api/supervisor`（`/unbind`） | 槽位清空，异常不再叫醒任何人 |
 | `GET /api/supervisor` | 当前监工是谁 |
 
+投递规则（抄 agentlink 的做法，但只在本机用）：
+
+- **忙的时候攒着**：`agent_start` → 忙，`agent_settled` → 空。忙时收到的指令进插件内存
+  `hold`，**不塞进 followUp 队列**（会打乱上下文顺序）
+- **空下来合并投**：一次 `settled` 把攒的全部合成一条喂进去
+- 投出去立刻算忙，避免同一 tick 连发
+
 **永远只有一个。** 两个监工同时收 wake 会出现"同一回合被下两条不同指令"，
 那是设计要避免的事故，所以用槽位而不是集合。
 `SUPERVISOR_WAKE` 只是启动时的初始值，绑定/换绑不用重启。

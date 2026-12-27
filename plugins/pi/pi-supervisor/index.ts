@@ -140,6 +140,28 @@ export default function (pi) {
 		streamAbort = null;
 	}
 
+	// 忙的时候攒着，空下来一次性投递（抄 agentlink 的做法，但只在本机用）。
+	// 不这么做：监工正跑着的时候来消息会塞进 followUp 队列，打乱它的上下文顺序；
+	// 三个 worker 同时停了会连叫三次。
+	let idle = false;
+	const hold = [];
+
+	function flush() {
+		if (!idle || hold.length === 0) return;
+		const text = hold.splice(0).join("\n\n");
+		try {
+			pi.sendMessage({ customType: "supervisor", content: text, display: true }, { triggerTurn: true });
+			idle = false; // 触发新一轮：agent_start 还会确认一次，这里先挡住同一 tick 连发
+		} catch {
+			hold.unshift(text);
+		}
+	}
+
+	function enqueue(text) {
+		hold.push(String(text || "").trim() || "接着干。");
+		flush();
+	}
+
 	function runCommands(commands) {
 		for (const c of commands) {
 			if (c.action === "abort") {
@@ -162,28 +184,14 @@ export default function (pi) {
 				}
 				continue;
 			}
-			// 台账服务叫醒监工：把异常材料塞进会话，触发一轮
+			// 台账服务叫醒监工：把材料排队，空下来就投
 			if (c.action === "wake") {
-				try {
-					pi.sendMessage(
-						{ customType: "supervisor", content: c.text || "有异常", display: true },
-						{ triggerTurn: true },
-					);
-				} catch {
-					/* 忽略 */
-				}
+				enqueue(c.text || "有异常");
 				continue;
 			}
 			// 监工下令继续：只注入【一句】具体指令，不重发目标全文
 			if (c.action === "continue") {
-				try {
-					pi.sendMessage(
-						{ customType: "supervisor", content: c.text || "继续。", display: true },
-						{ triggerTurn: true, deliverAs: "followUp" },
-					);
-				} catch {
-					/* 忽略 */
-				}
+				enqueue(c.text || "继续。");
 				continue;
 			}
 			// 监工确认完成：解除监管，不再上报
@@ -199,6 +207,8 @@ export default function (pi) {
 			sessionId = ctx?.sessionManager?.getSessionId?.() || "";
 			sessionFile = ctx?.sessionManager?.getSessionFile?.() || "";
 			cwd = ctx?.sessionManager?.getCwd?.() || ctx?.cwd || "";
+			// 刚开的会话没有在跑的 run，就是空闲的（别问 ctx.isIdle，有的宿主实现是 false）
+			idle = true;
 			// 没设 SUPERVISOR_NAME 时用会话 id 派生，reload 后不需要改环境变量
 			if (!name && sessionId) name = `pi-${sessionId.slice(0, 8)}`;
 			ensureStream();
@@ -226,6 +236,7 @@ export default function (pi) {
 	pi.on("agent_start", async (_event, ctx) => {
 		try {
 			liveCtx = ctx;
+			idle = false;
 			ensureStream(); // 断线了就在这会话真正动起来时补上
 			await report({ event: "turn_start" });
 		} catch {
@@ -282,6 +293,8 @@ export default function (pi) {
 		try {
 			liveCtx = ctx;
 			ensureStream();
+			idle = true;
+			flush();
 			await report({ event: "settled", text: lastText });
 			// 回合真正结束（模型停了，控制权交还）→ 交给监工看要不要继续。
 			// 不管插件自己有没有目标都要报：目标归台账管（监工可以在 CLI 侧登记），

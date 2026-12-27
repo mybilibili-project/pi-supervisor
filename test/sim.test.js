@@ -364,8 +364,18 @@ describe("并发与去重", () => {
 			const sup = makeMockSupervisor(d.base, (a) => ({ action: "continue", text: `继续 #${a.seq}` }));
 			await sup.tick();
 			assert.equal(sup.log.length, 18);
+
+			// 忙/合并语义（抄 agentlink）：空闲时第一条立刻投，其余攒着；
+			// 下一次停下来，攒的全部合成一条投出去。
 			for (const a of agents) {
-				await waitFor(async () => a.sent.length === 3, { label: `${a.ctx.cwd} 收到 3 条指令` });
+				await waitFor(async () => a.sent.length === 1, { label: `${a.ctx.cwd} 收到第一条` });
+				await a.round({ tools: [{ name: "edit" }], text: "又干了一轮" });
+				await waitFor(async () => a.sent.length === 2, { label: `${a.ctx.cwd} 合并投递` });
+				assert.equal(
+					(a.sent[1].msg.content.match(/继续 #/g) || []).length,
+					2,
+					"攒下的两条合成一条喂进去",
+				);
 			}
 		} finally {
 			await d.close();
@@ -413,7 +423,7 @@ describe("并发与去重", () => {
 		}
 	});
 
-	test("continue 撞上 agent 正在跑：不崩，指令仍被记录", async () => {
+	test("continue 撞上 agent 正在跑：不打断它，等它停下来再投", async () => {
 		const d = await bootDaemon({ hungMs: 5000 });
 		try {
 			const A = await spawnAgent(d.base, "pi-A");
@@ -422,7 +432,12 @@ describe("并发与去重", () => {
 			await A.round({ tools: [{ name: "bash" }], keepToolOpen: true });
 
 			await post(d.base, "/api/tasks/pi-A/continue", { text: "跑着也给我继续" });
-			await waitFor(async () => A.sent.length === 1, { label: "指令送达" });
+			await sleep(150);
+			assert.equal(A.sent.length, 0, "忙的时候不许塞进它的上下文");
+
+			// 它停下来了 → 攒着的指令投出去
+			await A.round({ tools: [{ name: "edit" }], text: "跑完了" });
+			await waitFor(async () => A.sent.length === 1, { label: "停下来后投递" });
 			assert.equal(A.sent[0].msg.content, "跑着也给我继续");
 			assert.equal(A.sent[0].opts.triggerTurn, true);
 		} finally {
