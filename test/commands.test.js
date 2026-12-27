@@ -61,3 +61,26 @@ describe("订阅（SSE 推送用）", () => {
 		assert.deepEqual(got, ["abort"]);
 	});
 });
+
+describe("队列里同类命令只留最新一条", () => {
+	test("离线期间连下 5 条 continue：只留最后一条", () => {
+		const q = new CommandQueue();
+		for (const t of ["一", "二", "三", "四", "五"]) q.push("pi-a", { action: "continue", text: t });
+		assert.equal(q.size("pi-a"), 1);
+		assert.equal(q.drain("pi-a")[0].text, "五");
+	});
+
+	test("不同类命令各留一条", () => {
+		const q = new CommandQueue();
+		q.push("pi-a", { action: "continue", text: "一" });
+		q.push("pi-a", { action: "continue", text: "二" });
+		q.push("pi-a", { action: "abort" });
+		const got = q.drain("pi-a");
+		assert.equal(got.length, 2);
+		assert.deepEqual(
+			got.map((c) => c.action),
+			["continue", "abort"],
+		);
+		assert.equal(got[0].text, "二", "continue 是最后那条");
+	});
+});

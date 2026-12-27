@@ -12,9 +12,13 @@ export class CommandQueue {
 		return () => this.subs.delete(fn);
 	}
 
+	/**
+	 * 入队。**同一类命令只留最新一条**：离线期间攒下的旧指令全是过期的，
+	 * 它一回来就把 11 条陈年指令一起收下，等于让人重做一遍（踩过）。
+	 */
 	push(name, cmd) {
 		const item = { ...cmd, at: Date.now() };
-		const list = this.map.get(name) || [];
+		const list = (this.map.get(name) || []).filter((c) => c.action !== item.action);
 		list.push(item);
 		this.map.set(name, list);
 		for (const fn of this.subs) {
