@@ -174,8 +174,8 @@ describe("监工的一次 watch 就是一次等待", () => {
 
 			const code = await within(2000, new Promise((r) => child.once("exit", r)));
 			assert.equal(code, 0);
-			assert.match(out.join(""), /round-review/);
-			assert.match(out.join(""), /目标: 统一 seen/);
+			assert.match(out.join(""), /agent-stopped/);
+			assert.match(out.join(""), /改完了/);
 		} finally {
 			if (child.exitCode === null) child.kill();
 			await d.close();
@@ -197,9 +197,8 @@ describe("监工的一次 watch 就是一次等待", () => {
 			const r = await cli(["watch"], { SUPERVISOR_URL: d.base });
 			assert.equal(r.code, 0);
 			const out = r.stdout;
-			assert.match(out, /round-review/);
-			assert.match(out, /目标: 把 x.txt 改成 hello/);
-			assert.match(out, /第 3 回合/);
+			assert.match(out, /agent-stopped/);
+
 			assert.match(out, /改好了，测试也过了/);
 			assert.match(out, /continue pi-a "下一步做什么"/);
 			assert.match(out, /done pi-a/);

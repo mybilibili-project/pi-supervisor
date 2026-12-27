@@ -90,8 +90,8 @@ test("round 上报立刻触发事件场景，不用等任何定时器", async ()
 
 		const { json } = await hget(d.base, "/api/anomalies?wait=0&peek=1");
 		assert.equal(json.anomalies.length, 1);
-		assert.equal(json.anomalies[0].kind, "round-review");
-		assert.equal(json.anomalies[0].scenario, "round-review");
+		assert.equal(json.anomalies[0].kind, "agent-stopped");
+		assert.equal(json.anomalies[0].scenario, "agent-stopped");
 	} finally {
 		await d.close();
 	}

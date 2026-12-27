@@ -3,7 +3,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { SCENARIOS, byId, deadlineScenarios, eventScenarios } from "../src/scenarios/index.js";
 import toolStuck from "../src/scenarios/tool-stuck.js";
-import roundReview from "../src/scenarios/round-review.js";
+import roundReview from "../src/scenarios/agent-stopped.js";
 
 describe("场景表契约", () => {
 	test("每个场景都有完整字段", () => {
@@ -57,26 +57,24 @@ describe("tool-stuck", () => {
 	});
 });
 
-describe("round-review", () => {
+describe("agent-stopped", () => {
 	test("没登记目标 → requires false", () => {
 		assert.equal(roundReview.requires({}), false);
 		assert.equal(roundReview.requires({ objective: null }), false);
 		assert.equal(roundReview.requires({ objective: "统一 seen" }), true);
 	});
 
-	test("detail 带回合号", () => {
-		assert.match(roundReview.detail({ rounds: 3 }), /第 3 回合/);
-		assert.match(roundReview.detail({}), /第 1 回合/, "缺省算第 1 回合");
+	test("detail 只说停了，不提回合", () => {
+		assert.match(roundReview.detail({ rounds: 3 }), /停了/);
+		assert.match(roundReview.detail({}), /停了/);
 	});
 
-	test("材料只有目标 + 最后一条消息，多行缩进", () => {
+	test("材料就是它最后说的那句话，原样", () => {
 		const lines = roundReview.review({ objective: "统一 seen", rounds: 2, lastText: "第一行\n第二行" });
 		const text = lines.join("\n");
-		assert.match(text, /目标: 统一 seen/);
-		assert.match(text, /回合: 第 2 回合/);
 		assert.match(text, /第一行/);
 		assert.match(text, /第二行/);
-		assert.match(text, /\n {2}第二行/, "多行要缩进，监工一眼能看清");
+		assert.doesNotMatch(text, /回合/, "没有回合这回事");
 		assert.doesNotMatch(text, /sessionFile/, "不给会话文件");
 	});
 

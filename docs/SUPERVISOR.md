@@ -18,7 +18,7 @@
 | 场景 | 触发 | 材料 | 监工可用 |
 |---|---|---|---|
 | `tool-stuck` | 事件武装的截止时间：`tool_execution_start` 挂一个，`tool_execution_end` 取消 | 工具名 / 已运行 / cwd / 历史 | `abort` / `keep` |
-| `round-review` | 事件：`agent_settled` | **目标 + agent 的最后一条消息** | `continue "指令"` / `done` / `abort` |
+| `agent-stopped` | 事件：`agent_settled` | **目标 + agent 的最后一条消息** | `continue "指令"` / `done` / `abort` |
 
 加新场景 = `src/scenarios/` 加一个文件 + 注册表一行。**没有轮询**——空闲时一个定时器都没有。
 

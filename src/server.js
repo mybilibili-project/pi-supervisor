@@ -1,7 +1,6 @@
 import http from "node:http";
 import { ingest } from "./ingest.js";
 import { CommandQueue } from "./commands.js";
-import { buildReview } from "./supervisor.js";
 
 const json = (res, status, obj) => {
 	res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
@@ -55,13 +54,13 @@ export function createServer({
 		if (!supervisor || a.name === supervisor) return;
 		const t = store.get(a.name);
 		if (!t) return;
-		let text;
-		try {
-			text = buildReview(t, { scenario: a.scenario, detail: a.detail });
-		} catch {
-			text = `问题 #${a.seq} ${a.name} ${a.scenario} ${a.detail}`;
-		}
-		commands.push(supervisor, { action: "wake", text: `问题 #${a.seq}\n${text}` });
+		// 直接把数据喂过去：不加工成报告，也不让监工再去查。
+		// 停了 → 它最后那句话；卡住 → 哪个工具、多久。
+		const text =
+			a.scenario === "tool-stuck"
+				? `${a.name}: ${a.detail}`
+				: `${a.name} 停了，最后一句：\n${String(t.lastText || "").trim() || "(它没说话)"}`;
+		commands.push(supervisor, { action: "wake", text });
 	});
 
 	/** name -> 活着的 SSE 连接 */

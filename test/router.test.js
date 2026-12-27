@@ -1,4 +1,4 @@
-// router.test.js —— 场景表驱动：tool-stuck（截止时间）+ round-review（事件）。
+// router.test.js —— 场景表驱动：tool-stuck（截止时间）+ agent-stopped（事件）。
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { Store } from "../src/store.js";
@@ -16,11 +16,11 @@ describe("场景注册表", () => {
 	test("目前注册了两种场景", () => {
 		assert.deepEqual(
 			SCENARIOS.map((s) => s.id),
-			["tool-stuck", "round-review"],
+			["tool-stuck", "agent-stopped"],
 		);
 		assert.equal(byId("tool-stuck").trigger, "deadline");
-		assert.equal(byId("round-review").trigger, "event");
-		assert.equal(byId("round-review").on, "round");
+		assert.equal(byId("agent-stopped").trigger, "event");
+		assert.equal(byId("agent-stopped").on, "round");
 	});
 
 	test("每个场景都声明了 decisions，且都有 abort", () => {
@@ -59,7 +59,7 @@ describe("场景 tool-stuck（截止时间触发）", () => {
 	});
 });
 
-describe("场景 round-review（回合结束触发）", () => {
+describe("场景 agent-stopped（回合结束触发）", () => {
 	test("有目标才触发，材料带最后一条消息", () => {
 		const { store, router } = boot();
 		ingest(store, { name: "pi-a", event: "register", objective: "把 seen 统一" }, 0);
@@ -67,7 +67,7 @@ describe("场景 round-review（回合结束触发）", () => {
 
 		const actions = router.onEvent(store.get("pi-a"), "round");
 		assert.equal(actions.length, 1);
-		assert.equal(actions[0].kind, "round-review");
+		assert.equal(actions[0].kind, "agent-stopped");
 		assert.equal(store.get("pi-a").lastText, "改完了 3 处");
 	});
 

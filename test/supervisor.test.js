@@ -72,14 +72,14 @@ describe("监工材料（review）", () => {
 		assert.doesNotMatch(text, /notify/);
 	});
 
-	test("回合结束：材料只有目标 + agent 最后一条消息，命令是 continue/done/abort", () => {
+	test("它停了：材料就是最后那句话，命令是 continue/done/abort", () => {
 		const store = new Store();
 		ingest(store, { name: "pi-a", event: "register", objective: "把 seen 统一" }, 0);
 		ingest(store, { name: "pi-a", event: "round", rounds: 3, text: "改完了 3 处 seen" }, 1);
-		store.setState("pi-a", "blocked", { kind: "round-review", detail: "第 3 回合结束", since: 2 });
+		store.setState("pi-a", "blocked", { kind: "agent-stopped", detail: "停了", since: 2 });
 
 		const text = buildReview(store.get("pi-a"));
-		assert.match(text, /目标: 把 seen 统一/);
+		assert.match(text, /它停了/);
 		assert.match(text, /改完了 3 处 seen/);
 		assert.match(text, /pi-supervisor continue pi-a/);
 		assert.match(text, /pi-supervisor done pi-a/);

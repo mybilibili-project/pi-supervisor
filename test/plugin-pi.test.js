@@ -157,11 +157,11 @@ describe("把目标交给监工（/supervise）", () => {
 		const anomaly = await waitFor(
 			async () => {
 				const r = await get(d.base, "/api/anomalies?wait=0&peek=1");
-				return (r.json.anomalies || []).find((a) => a.kind === "round-review") || null;
+				return (r.json.anomalies || []).find((a) => a.kind === "agent-stopped") || null;
 			},
-			{ label: "round-review anomaly" },
+			{ label: "agent-stopped anomaly" },
 		);
-		assert.match(anomaly.detail, /第 1 回合/);
+		assert.match(anomaly.detail, /停了/);
 
 		// 监工：继续，并给一句具体指令（不是重发目标全文）
 		await post(d.base, "/api/tasks/pi-g1/continue", { text: "下一步把剩下 2 处也统一" });

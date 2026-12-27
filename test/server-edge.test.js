@@ -146,8 +146,8 @@ describe("监工登记目标（supervise 端点）", () => {
 
 			const { json } = await get(d.base, "/api/anomalies?wait=0");
 			assert.equal(json.anomalies.length, 1);
-			assert.equal(json.anomalies[0].scenario, "round-review");
-			assert.match(json.anomalies[0].detail, /第 1 回合/);
+			assert.equal(json.anomalies[0].scenario, "agent-stopped");
+			assert.match(json.anomalies[0].detail, /停了/);
 		} finally {
 			await d.close();
 		}
@@ -212,7 +212,7 @@ describe("监管关系的生与死", () => {
 });
 
 describe("叫醒监工（wake）", () => {
-	test("产生异常 → 监工会话收到 wake，材料齐全", async () => {
+	test("产生异常 → 直接把最后一句喂给监工会话", async () => {
 		const d = await bootDaemon({ wake: "pi-boss" });
 		try {
 			await post(d.base, "/api/report", { name: "pi-a", event: "register" });
@@ -222,10 +222,8 @@ describe("叫醒监工（wake）", () => {
 			const { json } = await get(d.base, "/api/commands?name=pi-boss");
 			assert.equal(json.commands.length, 1);
 			assert.equal(json.commands[0].action, "wake");
-			assert.match(json.commands[0].text, /问题 #1/);
-			assert.match(json.commands[0].text, /目标: 跑通测试/);
-			assert.match(json.commands[0].text, /改完了/);
-			assert.match(json.commands[0].text, /continue pi-a/);
+			assert.match(json.commands[0].text, /pi-a 停了/);
+			assert.match(json.commands[0].text, /改完了/, "直接把最后一句喂过来");
 		} finally {
 			await d.close();
 		}

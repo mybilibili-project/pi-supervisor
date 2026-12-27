@@ -3,7 +3,7 @@
 //   trigger: "event"     —— 插件推上来的事件触发（如 round = 回合结束）
 //   trigger: "deadline"  —— 事件武装的一次性截止时间触发（如工具卡住）
 import toolStuck from "./tool-stuck.js";
-import roundReview from "./round-review.js";
+import roundReview from "./agent-stopped.js";
 
 export const SCENARIOS = [toolStuck, roundReview];
 

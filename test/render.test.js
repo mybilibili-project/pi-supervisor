@@ -45,11 +45,11 @@ describe("renderTable", () => {
 
 	test("表头 + 一行数据，列对齐", () => {
 		const now = 1_000_000;
-		const lines = renderTable([{ name: "pi-a", state: "blocked", blocker: { kind: "round-review", since: now - 130_000 } }], now);
+		const lines = renderTable([{ name: "pi-a", state: "blocked", blocker: { kind: "agent-stopped", since: now - 130_000 } }], now);
 		assert.match(lines[0], /^NAME\s+STATE\s+KIND\s+SINCE\s+BLOCKS\s+CWD$/);
 		assert.match(lines[1], /pi-a/);
 		assert.match(lines[1], /blocked/);
-		assert.match(lines[1], /round-review/, "场景名不能被截断");
+		assert.match(lines[1], /agent-stopped/, "场景名不能被截断");
 		assert.match(lines[1], /2m 10s/);
 	});
 

@@ -73,7 +73,7 @@ describe("场景 ↔ 端点契约", () => {
 	test("review 打出来的命令，逐个都能跑通", async () => {
 		const d = await bootDaemon();
 		try {
-			// 造一条 round-review
+			// 造一条 agent-stopped
 			await post(d.base, "/api/report", { name: "pi-a", event: "register", objective: "统一 seen" });
 			await post(d.base, "/api/report", { name: "pi-a", event: "round", rounds: 1, text: "改完了" });
 

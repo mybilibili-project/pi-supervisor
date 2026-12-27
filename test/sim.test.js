@@ -55,8 +55,8 @@ describe("两个 agent 并行受管", () => {
 			assert.deepEqual(
 				sup.log.map((l) => [l.name, l.scenario, l.action]),
 				[
-					["pi-A", "round-review", "continue"],
-					["pi-B", "round-review", "abort"],
+					["pi-A", "agent-stopped", "continue"],
+					["pi-B", "agent-stopped", "abort"],
 				],
 			);
 
@@ -270,7 +270,7 @@ describe("监管范围：只打扰该打扰的", () => {
 				list.map((a) => [a.name, a.kind]).sort(),
 				[
 					["pi-hung", "tool-stuck"],
-					["pi-round", "round-review"],
+					["pi-round", "agent-stopped"],
 				],
 				"没登记的会话一条异常都不该产生",
 			);
@@ -444,7 +444,7 @@ describe("并发与去重", () => {
 
 			const review = await cli(["review", "pi-A"], { SUPERVISOR_URL: d.base });
 			assert.equal(review.code, 0);
-			assert.match(review.stdout, /目标: 目标/);
+			assert.ok(review.stdout.includes(big.slice(0, 40)), "材料里带最后那句");
 		} finally {
 			await d.close();
 		}

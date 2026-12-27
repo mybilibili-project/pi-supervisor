@@ -53,14 +53,14 @@ export default {
 | 场景 | trigger | 触发点 | 材料 | 监工可用 |
 |---|---|---|---|---|
 | `tool-stuck` | deadline | `tool_execution_start` 武装，`tool_execution_end` 取消 | 工具名 / 已运行 / 历史 | `abort` / `keep` |
-| `round-review` | event | `round`（插件在 `agent_settled` 时上报） | 目标 + agent 最后一条消息 | `continue "…"` / `done` / `abort` |
+| `agent-stopped` | event | `round`（插件在 `agent_settled` 时上报） | 目标 + agent 最后一条消息 | `continue "…"` / `done` / `abort` |
 
 ## 6. 两个粒度（别混）
 
 | 单位 | 边界 | 需要人吗 |
 |---|---|---|
 | 内部轮 turn | 一次 API 请求 + 它引发的全部工具调用 | ❌ |
-| **回合 round** | `prompt()` → `agent_settled`（模型真停，`isIdle === true`） | 一个回合含很多轮 |
+| **它停了** | `agent_settled`（模型真停，`isIdle === true`） | 一次 prompt 之后可能跑几十个内部轮才停 |
 
 下一轮的唯一条件是 `hasMoreToolCalls`（模型还想调工具），跟人无关
 （`packages/agent/src/agent-loop.ts:189-296`）。
@@ -74,7 +74,7 @@ pi-supervisor supervise <name> "目标"     # 监工这边登记
 /supervise <目标>                        # 或在被监管会话里敲
 ```
 
-模型侧**零常驻、零重放**：不写系统提示，不每回合重发。
+模型侧**零常驻、零重放**：不写系统提示，不每段重发。
 监工只看「目标 + agent 最后一条消息」决定：
 
 | 决定 | 动作 |
@@ -96,7 +96,7 @@ tool_execution_end   → deadlines.disarm(name)  // clearTimeout
 
 ## 9. 去重键
 
-`lastAnomalyKey = "<场景>:<主体>"`（主体 = 工具调用 id 或回合号）。
+`lastAnomalyKey = "<场景>:<主体>"`（主体 = 工具调用 id，或"停"的序号）。
 放在**独立字段**里，不放 `blocker`——blocker 会被 `settled` / `tool_end` 清掉，
 但同一回合的重复上报仍必须吞掉。
 `register` / `release` / `bye` 重置；`tool_end` 清掉 `tool-stuck:` 前缀的键。
@@ -112,7 +112,7 @@ tool_execution_end   → deadlines.disarm(name)  // clearTimeout
 | `abort` | 清空 | `false` |
 | 会话退出 `bye` | 保留 | `false` |
 
-`round-review.requires = objective && supervised !== false`。
+`agent-stopped.requires = objective && supervised !== false`。
 **插件不替台账判断"这回合值不值得看"**：每回合都上报，要不要报警由台账决定——
 否则监工在 CLI 侧登记的目标插件根本不知道（两条真相源）。
 

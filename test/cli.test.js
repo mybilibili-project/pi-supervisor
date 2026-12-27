@@ -71,16 +71,16 @@ describe("CLI 对着真台账服务", () => {
 			assert.equal(r.code, 0);
 			assert.match(r.stdout, /没有需要看的会话/);
 
-			// 登记 + 回合 → 产生 round-review
+			// 登记 + 回合 → 产生 agent-stopped
 			await post(d.base, "/api/report", { name: "pi-a", event: "register", objective: "统一 seen", cwd: "/w" });
 			await post(d.base, "/api/report", { name: "pi-a", event: "round", rounds: 2, text: "改了 3 处" });
 
 			r = await cli(["blocked"], env);
 			assert.match(r.stdout, /pi-a/);
-			assert.match(r.stdout, /round-review/);
+			assert.match(r.stdout, /agent-stopped/);
 
 			r = await cli(["review", "pi-a"], env);
-			assert.match(r.stdout, /目标: 统一 seen/);
+			// 材料只有它最后那句，不再重复目标
 			assert.match(r.stdout, /改了 3 处/);
 			assert.match(r.stdout, /continue/);
 
@@ -118,7 +118,7 @@ describe("CLI 对着真台账服务", () => {
 			const r = await cli(["watch", "0"], { SUPERVISOR_URL: d.base });
 			assert.equal(r.code, 0);
 			assert.match(r.stdout, /问题 #/);
-			assert.match(r.stdout, /round-review/);
+			assert.match(r.stdout, /agent-stopped/);
 		} finally {
 			await d.close();
 		}
