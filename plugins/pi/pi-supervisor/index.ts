@@ -44,6 +44,20 @@ export default function (pi) {
 	const isSelf = () => !!name && (name === SELF || (!!sessionFile && sessionFile === SELF));
 	const supervised = () => !name || isSelf();
 
+	/** 通用调用：绑定监工用（/bind、/unbind） */
+	async function call(method, path, payload) {
+		try {
+			const res = await fetch(`${BASE}${path}`, {
+				method,
+				headers: { "content-type": "application/json" },
+				body: payload ? JSON.stringify(payload) : undefined,
+			});
+			return await res.json().catch(() => null);
+		} catch {
+			return null;
+		}
+	}
+
 	async function report(payload) {
 		if (supervised()) return;
 		try {
@@ -136,6 +150,15 @@ export default function (pi) {
 					liveCtx.abort();
 				} catch {
 					// stale ctx：忽略。宁可漏杀一次，也不能弄崩 pi。
+				}
+				continue;
+			}
+			// 被顶掉了：不再收 wake
+			if (c.action === "unbind") {
+				try {
+					liveCtx?.ui?.notify?.(c.text || "你不再是监工", "info");
+				} catch {
+					/* 忽略 */
 				}
 				continue;
 			}
@@ -267,6 +290,26 @@ export default function (pi) {
 		} catch {
 			/* 忽略 */
 		}
+	});
+
+	// /bind：把当前会话绑成监工（全机只有一个槽位，绑新的顶掉旧的）
+	pi.registerCommand("bind", {
+		description: "把当前会话绑成监工：之后所有异常都会叫醒你（全机只有一个）",
+		handler: async (_args, ctx) => {
+			if (!name) return ctx?.ui?.notify?.("这个会话还没上报过，稍等一下再 /bind", "warning");
+			const r = await call("POST", "/api/supervisor", { name });
+			if (!r?.ok) return ctx?.ui?.notify?.("台账服务没起", "warning");
+			const tip = r.replaced ? `（顶掉了 ${r.replaced}）` : "";
+			ctx?.ui?.notify?.(`你是监工了：${name}${tip}`, "info");
+		},
+	});
+
+	pi.registerCommand("unbind", {
+		description: "解绑监工（只影响自己）",
+		handler: async (_args, ctx) => {
+			const r = await call("DELETE", "/api/supervisor");
+			ctx?.ui?.notify?.(r?.ok ? "已解绑" : "台账服务没起", r?.ok ? "info" : "warning");
+		},
 	});
 
 	// /supervise <目标>：登记目标 → 纳入监管；之后每个回合结束都由监工判断是否继续

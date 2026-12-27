@@ -46,10 +46,13 @@ export function createServer({
 		if (anomalies.length > 500) anomalies.shift();
 	});
 
+	// 监工：全机只有一个槽位。绑定新的就把旧的顶掉（旧的那个会收到 unbind）。
+	let supervisor = wake || "";
+
 	// 主动叫醒监工：把材料推给监工会话，插件收到就注入并触发一轮。
 	// 不这么做，监工的回合结束后就没人来 watch —— 回调永远回不到它手上。
 	store.on("anomaly", (a) => {
-		if (!wake || a.name === wake) return;
+		if (!supervisor || a.name === supervisor) return;
 		const t = store.get(a.name);
 		if (!t) return;
 		let text;
@@ -58,7 +61,7 @@ export function createServer({
 		} catch {
 			text = `问题 #${a.seq} ${a.name} ${a.scenario} ${a.detail}`;
 		}
-		commands.push(wake, { action: "wake", text: `问题 #${a.seq}\n${text}` });
+		commands.push(supervisor, { action: "wake", text: `问题 #${a.seq}\n${text}` });
 	});
 
 	/** name -> 活着的 SSE 连接 */
@@ -133,6 +136,34 @@ export function createServer({
 				});
 			});
 			return json(res, 200, { anomalies: list });
+		}
+
+		// 监工绑定：全机只有一个槽位，绑新的顶掉旧的。
+		if (p === "/api/supervisor") {
+			if (req.method === "GET") {
+				return json(res, 200, { ok: true, supervisor });
+			}
+			if (req.method === "DELETE") {
+				const prev = supervisor;
+				supervisor = "";
+				if (prev) commands.push(prev, { action: "unbind", text: "已解绑，你不再是监工" });
+				return json(res, 200, { ok: true, supervisor: "" });
+			}
+			if (req.method === "POST") {
+				let body = {};
+				try {
+					body = JSON.parse(await readBody(req));
+				} catch {
+					body = {};
+				}
+				const name = String(body.name || "").trim();
+				if (!name) return json(res, 400, { ok: false, error: "name required" });
+				const prev = supervisor;
+				supervisor = name;
+				// 顶掉旧的：告诉它一声，别让它以为还在监听
+				if (prev && prev !== name) commands.push(prev, { action: "unbind", text: `监工已换给 ${name}` });
+				return json(res, 200, { ok: true, supervisor, replaced: prev && prev !== name ? prev : "" });
+			}
 		}
 
 		// 命令通道：扩展保持一条常驻连接，有命令就往下推。不轮询。

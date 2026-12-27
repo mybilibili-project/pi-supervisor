@@ -122,7 +122,21 @@ tool_execution_end   → deadlines.disarm(name)  // clearTimeout
 不这么做，台账服务跑一天后台账里全是已关闭的会话，监工对着死会话下令。
 目标保留当记录（这一轮干完的是什么）。
 
-## 12. 叫醒监工（wake）
+## 12. 监工槽位：全机只有一个
+
+监工不是配置项，是一个**运行时槽位**：
+
+| 操作 | 结果 |
+|---|---|
+| `POST /api/supervisor {name}`（会话里 `/bind`） | 这个会话成为监工；旧的顶掉，旧的收到 `unbind` |
+| `DELETE /api/supervisor`（`/unbind`） | 槽位清空，异常不再叫醒任何人 |
+| `GET /api/supervisor` | 当前监工是谁 |
+
+**永远只有一个。** 两个监工同时收 wake 会出现"同一回合被下两条不同指令"，
+那是设计要避免的事故，所以用槽位而不是集合。
+`SUPERVISOR_WAKE` 只是启动时的初始值，绑定/换绑不用重启。
+
+## 12.1 叫醒监工（wake）
 
 配 `SUPERVISOR_WAKE=<监工名>`，一产生异常就 `commands.push(wake, {action:"wake", text: 材料})`，
 插件收到 `wake` → `sendMessage({triggerTurn:true})` 把材料注入会话 → 监工 agent 被叫醒。
@@ -130,7 +144,7 @@ tool_execution_end   → deadlines.disarm(name)  // clearTimeout
 为什么必须有：命令只能推到**被监管会话**，监工这边是"主动去拉"。监工的回合一旦结束，
 就没人去 `watch` —— 回调永远回不到它手上，只能拿脚本顶班（而脚本只会机械重复）。
 
-## 12.1 硬拦机械重复
+## 12.2 硬拦机械重复
 
 `continue` 的同一句话、且 `prev.rounds === task.rounds`（发完之后一个回合都没跑完）→ 409，不推。
 机械空转不是"监工懒"，是平台该拦住的事。

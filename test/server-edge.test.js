@@ -309,3 +309,89 @@ describe("禁止机械重复指令", () => {
 		}
 	});
 });
+
+describe("监工槽位：全机只有一个", () => {
+	const roundFor = async (base, name) => {
+		await post(base, "/api/report", { name, event: "register" });
+		await post(base, `/api/tasks/${name}/supervise`, { objective: "g" });
+		await post(base, "/api/report", { name, event: "round", rounds: 1, text: "x" });
+	};
+
+	test("绑定后异常叫醒它", async () => {
+		const d = await bootDaemon();
+		try {
+			await post(d.base, "/api/supervisor", { name: "pi-boss" });
+			await roundFor(d.base, "pi-a");
+			const { json } = await get(d.base, "/api/commands?name=pi-boss");
+			assert.equal(json.commands.length, 1);
+			assert.equal(json.commands[0].action, "wake");
+		} finally {
+			await d.close();
+		}
+	});
+
+	test("绑新的顶掉旧的：旧监工收到 unbind，新的收 wake", async () => {
+		const d = await bootDaemon();
+		try {
+			await post(d.base, "/api/supervisor", { name: "pi-old" });
+			const r = await post(d.base, "/api/supervisor", { name: "pi-new" });
+			assert.equal(r.json.replaced, "pi-old");
+
+			const un = await get(d.base, "/api/commands?name=pi-old");
+			assert.equal(un.json.commands[0].action, "unbind");
+
+			await roundFor(d.base, "pi-a");
+			const w = await get(d.base, "/api/commands?name=pi-new");
+			assert.equal(w.json.commands[0].action, "wake");
+			const none = await get(d.base, "/api/commands?name=pi-old");
+			assert.equal(none.json.commands.length, 0, "旧监工不该再收到 wake");
+		} finally {
+			await d.close();
+		}
+	});
+
+	test("解绑后没有监工，异常不推给任何人", async () => {
+		const d = await bootDaemon();
+		try {
+			await post(d.base, "/api/supervisor", { name: "pi-boss" });
+			await roundFor(d.base, "pi-a"); // 第 1 回合 → wake
+			await get(d.base, "/api/commands?name=pi-boss"); // 取走
+
+			const del = await fetch(d.base + "/api/supervisor", { method: "DELETE" }).then((r) => r.json());
+			assert.equal(del.supervisor, "");
+			const un = await get(d.base, "/api/commands?name=pi-boss");
+			assert.equal(un.json.commands[0].action, "unbind", "解绑也要告诉它一声");
+
+			await post(d.base, "/api/report", { name: "pi-a", event: "round", rounds: 2, text: "又一轮" });
+			const { json } = await get(d.base, "/api/commands?name=pi-boss");
+			assert.equal(json.commands.length, 0, "没有监工了，谁也不该被叫醒");
+		} finally {
+			await d.close();
+		}
+	});
+
+	test("GET 显示当前监工；空名 → 400", async () => {
+		const d = await bootDaemon();
+		try {
+			assert.equal((await get(d.base, "/api/supervisor")).json.supervisor, "");
+			await post(d.base, "/api/supervisor", { name: "pi-boss" });
+			assert.equal((await get(d.base, "/api/supervisor")).json.supervisor, "pi-boss");
+			const bad = await post(d.base, "/api/supervisor", { name: "  " });
+			assert.equal(bad.status, 400);
+		} finally {
+			await d.close();
+		}
+	});
+
+	test("监工自己的回合异常不会叫醒自己", async () => {
+		const d = await bootDaemon();
+		try {
+			await post(d.base, "/api/supervisor", { name: "pi-boss" });
+			await roundFor(d.base, "pi-boss");
+			const { json } = await get(d.base, "/api/commands?name=pi-boss");
+			assert.equal(json.commands.length, 0);
+		} finally {
+			await d.close();
+		}
+	});
+});

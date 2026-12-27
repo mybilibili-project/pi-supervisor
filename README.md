@@ -73,6 +73,9 @@ node src/index.js review pi-01a28d3b   # 给监工看的材料
 | `keep <name> "原因"` | 放过工具卡住 |
 | `continue <name> "指令"` | **让模型继续**：只注入这一句（同一句话且期间没新回合会被 409 拦下） |
 | `done <name>` | 确认目标完成，解除监管 |
+| `bind [name]` | **绑监工**：全机只有一个槽位，绑新的顶掉旧的（会话里敲 `/bind`） |
+| `unbind` | 解绑，现在没有监工 |
+| `supervisor` | 当前监工是谁 |
 | `serve` | 起守护进程 |
 
 ## 监工
@@ -112,7 +115,7 @@ cp -r plugins/pi/pi-supervisor ~/.pi/agent/extensions/pi-supervisor
 | `SUPERVISOR_URL` | `http://127.0.0.1:7788` | CLI 和插件连哪 |
 | `SUPERVISOR_NAME` | 会话 id 派生 `pi-<前8位>` | 插件用哪个名字上报 |
 | `SUPERVISOR_SELF` | 空 | 监工会话的名字或会话文件路径（免检） |
-| `SUPERVISOR_WAKE` | 空 | 监工会话的名字：有异常就推 `wake` 把它叫醒（不填只能自己 `watch`） |
+| `SUPERVISOR_WAKE` | 空 | 启动时的初始监工（之后用 `/bind` 换，运行时生效） |
 
 ## HTTP API
 
@@ -128,6 +131,7 @@ cp -r plugins/pi/pi-supervisor ~/.pi/agent/extensions/pi-supervisor
 | GET | `/api/anomalies?wait=&peek=` | 问题长轮询（取走即清；`peek=1` 只看不取） |
 | GET | `/api/stream?name=` | **命令通道**：常驻 SSE，有命令就往下推 |
 | GET | `/api/commands?name=` | 调试用：手动取一次命令队列（claim-on-return） |
+| GET/POST/DELETE | `/api/supervisor` | 监工槽位：全机只有一个，绑新的顶掉旧的 |
 | GET | `/healthz` | 健康检查 |
 
 ## 测试
@@ -137,7 +141,7 @@ cp -r plugins/pi/pi-supervisor ~/.pi/agent/extensions/pi-supervisor
 `test/no-real-pi.test.js` 会静态扫全目录：谁在测试里起真 pi，测试就红。
 
 ```bash
-npm test              # 189 个用例
+npm test              # 195 个用例
 ```
 
 ## 已知缺口

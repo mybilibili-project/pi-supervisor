@@ -347,3 +347,30 @@ describe("叫醒监工（wake）", () => {
 		await d.close();
 	});
 });
+
+describe("绑定监工（/bind）", () => {
+	test("/bind 把当前会话绑成监工；再 /bind 一次就顶掉旧的", async () => {
+		const d = await bootDaemon();
+		process.env.SUPERVISOR_URL = d.base;
+		process.env.SUPERVISOR_NAME = "pi-boss";
+		const plugin = await load();
+		const fake = makeMockPi();
+		plugin(fake.pi);
+		await fake.fire("session_start");
+
+		await waitFor(async () => (await get(d.base, "/api/tasks/pi-boss")).status === 200, { label: "先上报" });
+
+		const def = fake.commands.get("bind");
+		assert.ok(def, "插件要注册 /bind");
+		await def.handler("", fake.ctx);
+		assert.equal((await get(d.base, "/api/supervisor")).json.supervisor, "pi-boss");
+
+		// 换绑：另一个会话把它顶掉，自己收到 unbind
+		await post(d.base, "/api/supervisor", { name: "pi-other" });
+		await waitFor(() => fake.notices.length >= 2, { label: "收到 unbind 通知" });
+		assert.match(fake.notices.at(-1), /监工|解绑|unbind/i);
+
+		await fake.sessionShutdown();
+		await d.close();
+	});
+});
