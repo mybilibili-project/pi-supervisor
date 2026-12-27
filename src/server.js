@@ -220,13 +220,13 @@ export function createServer({
 		// 目标只进台账，不进模型上下文（模型不该为"记得目标"花注意力）。
 		if (req.method === "POST" && /^\/api\/tasks\/[^/]+\/supervise$/.test(p)) {
 			const name = decodeURIComponent(p.split("/")[3]);
-			if (!store.get(name)) return json(res, 404, { ok: false, error: "not found" });
 			let body = {};
 			try {
 				body = JSON.parse(await readBody(req));
 			} catch {
 				body = {};
 			}
+			// 会话还没上报过也能先登记（重启后台账是空的，这时候不能拒）
 			// 目标可以空：纳入监管就够了
 			const objective = String(body.objective || "").trim();
 			store.upsert(name, { objective, supervised: true, judged: null });

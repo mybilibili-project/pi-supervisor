@@ -65,14 +65,14 @@ export function ingest(store, report, nowMs = Date.now()) {
 			patch.blocker = null;
 			break;
 
-		// 会话退出：台账里标记一下，否则监工会对着已经关掉的会话下令。
-		// 目标留着当记录（这一轮干完的是什么），监管关系解除，之后不再上报回合。
+		// 会话退出：只标记状态。
+		// 千万别在这里解除监管——reload 就是一次 session_shutdown，
+		// 一 reload 监管关系就没了，之后它停了也没人来叫监工（踩过）。
 		case "bye":
 			patch.state = "exited";
 			patch.lastAnomalyKey = null;
 			patch.tool = null;
 			patch.blocker = null;
-			patch.supervised = false;
 			break;
 
 		case "release":

@@ -130,11 +130,14 @@ describe("监工登记目标（supervise 端点）", () => {
 		}
 	});
 
-	test("没这个会话 → 404", async () => {
+	test("会话还没上报过也能先登记（台账重启后是空的）", async () => {
 		const d = await bootDaemon();
 		try {
 			const r = await post(d.base, "/api/tasks/ghost/supervise", { objective: "x" });
-			assert.equal(r.status, 404);
+			assert.equal(r.status, 200);
+			const t = (await get(d.base, "/api/tasks/ghost")).json;
+			assert.equal(t.supervised, true);
+			assert.equal(t.objective, "x");
 		} finally {
 			await d.close();
 		}

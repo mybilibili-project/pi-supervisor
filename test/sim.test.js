@@ -299,14 +299,13 @@ describe("会话退出与重连", () => {
 			await A.sessionShutdown();
 			await waitFor(async () => (await task(d.base, "pi-A")).state === "exited", { label: "exited" });
 			const t = await task(d.base, "pi-A");
-			assert.equal(t.supervised, false, "退出即解除监管");
+			assert.equal(t.supervised, true, "退出不许解除监管（reload 就是一次 shutdown）");
 			assert.equal(t.objective, "目标一", "目标留作记录");
 			assert.equal(t.blocker, null);
 
-			// 退出之后就算还有回合上报，也不再打扰监工
-			await A.round({ text: "幽灵回合" });
-			await sleep(120);
-			assert.equal((await anomalies(d.base)).length, 1, "退出后不再产生回合异常");
+			// 退出（reload）之后监管关系还在：它再动起来、停了，照样报给监工
+			await A.round({ text: "reload 之后又干了一轮" });
+			await waitFor(async () => (await anomalies(d.base)).length === 2, { label: "退出后仍能报停" });
 
 			// 同一个 name 重新连上来（新进程）
 			const A2 = await spawnAgent(d.base, "pi-A", { sessionId: "sid-1" });
@@ -314,7 +313,7 @@ describe("会话退出与重连", () => {
 			await waitFor(async () => (await task(d.base, "pi-A")).objective === "目标二", { label: "重连后登记" });
 
 			await A2.round({ tools: [{ name: "edit" }], text: "重连后继续干" });
-			await waitFor(async () => (await anomalies(d.base)).length === 2, { label: "重连后回合异常" });
+			await waitFor(async () => (await anomalies(d.base)).length === 3, { label: "重连后回合异常" });
 		} finally {
 			await d.close();
 		}

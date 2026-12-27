@@ -121,7 +121,7 @@ describe("会话退出", () => {
 		assert.equal(t.state, "exited");
 		assert.equal(t.tool, null);
 		assert.equal(t.blocker, null);
-		assert.equal(t.supervised, false, "退出即解除监管，不再上报回合");
+		assert.equal(t.supervised, true, "退出（包括 reload）不许解除监管");
 		assert.equal(t.objective, "g", "目标留着：监工回头要能看到这一轮干的是什么");
 	});
 });
