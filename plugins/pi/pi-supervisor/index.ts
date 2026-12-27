@@ -68,8 +68,10 @@ export default function (pi) {
 			});
 			const body = await res.json().catch(() => null);
 			if (body?.commands?.length) runCommands(body.commands);
+			return body;
 		} catch {
 			// 台账服务没起：静默，绝不影响 pi
+			return null;
 		}
 	}
 
@@ -330,15 +332,25 @@ export default function (pi) {
 		description: "把当前会话交给监工：目标写进台账，每回合结束由监工判断是否继续",
 		handler: async (args, ctx) => {
 			const text = String(args || "").trim();
-			if (!text || text === "off" || text === "stop") {
+			// 只有明确写 off/stop 才退出。空着不发目标 ≠ 退出——
+			// 之前空参数被当成"退出监管"，一按就退，坑死人。
+			if (text === "off" || text === "stop") {
 				objective = null;
 				await report({ event: "release" });
 				ctx.ui.notify("已退出监管。", "info");
 				return;
 			}
+			if (!text) {
+				ctx.ui.notify("用法：/supervise <目标>    （/supervise off 退出监管）", "info");
+				return;
+			}
 			objective = text;
 			rounds = 0;
-			await report({ event: "register", objective });
+			const r = await report({ event: "register", objective });
+			if (!r) {
+				ctx.ui.notify("台账服务没起（127.0.0.1:7788），目标没登记上", "warning");
+				return;
+			}
 			ctx.ui.notify(`已交给监工，目标：${text.slice(0, 60)}`, "info");
 		},
 	});

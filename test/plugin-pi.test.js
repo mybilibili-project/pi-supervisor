@@ -425,3 +425,33 @@ describe("投递：忙时攒着，空下来合并", () => {
 		await d.close();
 	});
 });
+
+describe("/supervise 的参数", () => {
+	test("空参数只提示用法，绝不退出监管（这是之前的坑）", async () => {
+		const d = await bootDaemon();
+		process.env.SUPERVISOR_URL = d.base;
+		process.env.SUPERVISOR_NAME = "pi-sv";
+		const plugin = await load();
+		const fake = makeMockPi();
+		plugin(fake.pi);
+		await fake.fire("session_start");
+		await waitFor(async () => (await get(d.base, "/api/tasks/pi-sv")).status === 200, { label: "上报" });
+
+		const def = fake.commands.get("supervise");
+		await def.handler("把持久化补完", fake.ctx);
+		assert.equal((await get(d.base, "/api/tasks/pi-sv")).json.objective, "把持久化补完");
+
+		// 关键：空参数不该动监管关系
+		await def.handler("", fake.ctx);
+		assert.equal((await get(d.base, "/api/tasks/pi-sv")).json.objective, "把持久化补完", "空参数不许退出监管");
+		assert.match(fake.notices.at(-1), /用法/, "只提示用法");
+
+		// 明确写 off 才退出
+		await def.handler("off", fake.ctx);
+		assert.equal((await get(d.base, "/api/tasks/pi-sv")).json.objective, null);
+		assert.match(fake.notices.at(-1), /已退出监管/);
+
+		await fake.sessionShutdown();
+		await d.close();
+	});
+});
