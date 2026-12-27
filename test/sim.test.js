@@ -358,8 +358,10 @@ describe("并发与去重", () => {
 				assert.equal(t.lastText, `${nm} 第 3 回合`, `${nm} 最后一条消息`);
 			}
 
-			// 监工一次全处理
-			const sup = makeMockSupervisor(d.base, () => ({ action: "continue", text: "继续" }));
+			// 监工一次全处理。注意每条指令文本必须不同：
+			// 台账服务会硬拦"同一句话 + 期间没有新回合"的重复（机械空转），
+			// 这里 18 条异常对应的回合都已经跑完了，用同一句话只能送达 1 条。
+			const sup = makeMockSupervisor(d.base, (a) => ({ action: "continue", text: `继续 #${a.seq}` }));
 			await sup.tick();
 			assert.equal(sup.log.length, 18);
 			for (const a of agents) {

@@ -71,7 +71,7 @@ node src/index.js review pi-01a28d3b   # 给监工看的材料
 | `review <name>` | 问题详情 + 可用命令 |
 | `abort <name> "原因"` | **中止**：杀进程树；空闲会话则只终止监管 |
 | `keep <name> "原因"` | 放过工具卡住 |
-| `continue <name> "指令"` | **让模型继续**：只注入这一句 |
+| `continue <name> "指令"` | **让模型继续**：只注入这一句（同一句话且期间没新回合会被 409 拦下） |
 | `done <name>` | 确认目标完成，解除监管 |
 | `serve` | 起守护进程 |
 
@@ -112,6 +112,7 @@ cp -r plugins/pi/pi-supervisor ~/.pi/agent/extensions/pi-supervisor
 | `SUPERVISOR_URL` | `http://127.0.0.1:7788` | CLI 和插件连哪 |
 | `SUPERVISOR_NAME` | 会话 id 派生 `pi-<前8位>` | 插件用哪个名字上报 |
 | `SUPERVISOR_SELF` | 空 | 监工会话的名字或会话文件路径（免检） |
+| `SUPERVISOR_WAKE` | 空 | 监工会话的名字：有异常就推 `wake` 把它叫醒（不填只能自己 `watch`） |
 
 ## HTTP API
 
@@ -136,7 +137,7 @@ cp -r plugins/pi/pi-supervisor ~/.pi/agent/extensions/pi-supervisor
 `test/no-real-pi.test.js` 会静态扫全目录：谁在测试里起真 pi，测试就红。
 
 ```bash
-npm test              # 182 个用例
+npm test              # 189 个用例
 ```
 
 ## 已知缺口

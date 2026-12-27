@@ -44,11 +44,11 @@ export const get = (base, p) =>
  * 起一个隔离的台账服务。纯内存台账 + 随机端口，互不干扰。
  * hungMs 决定「工具卡住」的截止时间；测试里可以直接 deadlines.arm(name, ms) 触发。
  */
-export async function bootDaemon({ hungMs = 120_000 } = {}) {
+export async function bootDaemon({ hungMs = 120_000, wake = "" } = {}) {
 	const store = new Store();
 	const router = createRouter(store, { log: () => {} });
 	const deadlines = createDeadlines({ ms: hungMs, onFire: (n) => router.onDeadline(n) });
-	const server = createServer({ store, log: () => {}, router, deadlines });
+	const server = createServer({ store, log: () => {}, router, deadlines, wake });
 	await new Promise((r) => server.listen(0, "127.0.0.1", r));
 	const port = server.address().port;
 

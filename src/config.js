@@ -5,6 +5,9 @@ export const PORT = Number(process.env.SUPERVISOR_PORT || 7788);
 /** 工具卡住阈值：tool_execution_start 后多久没有 tool_end 就报问题（默认 5 分钟） */
 export const HUNG_MS = Number(process.env.SUPERVISOR_HUNG_MS || 300_000);
 
+/** 监工会话的名字：产生异常时主动推一条 wake 把它叫醒。不填就只能自己 watch。 */
+export const WAKE = process.env.SUPERVISOR_WAKE || "";
+
 /** 台账服务自己的地址，CLI 用来下发命令 */
 export const SELF_URL = process.env.SUPERVISOR_URL || `http://${HOST}:${PORT}`;
 

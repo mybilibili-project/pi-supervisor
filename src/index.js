@@ -4,7 +4,7 @@ import { createRouter } from "./router.js";
 import { createServer } from "./server.js";
 import { CommandQueue } from "./commands.js";
 import { buildReview } from "./supervisor.js";
-import { HOST, PORT, HUNG_MS, SELF_URL, clampWait } from "./config.js";
+import { HOST, PORT, HUNG_MS, SELF_URL, WAKE, clampWait } from "./config.js";
 import { createDeadlines } from "./deadline.js";
 import { fmtDur, renderTable } from "./render.js";
 
@@ -57,7 +57,7 @@ async function serve() {
 	const router = createRouter(store);
 	// 卡死靠事件武装的截止时间判，不轮询：工具开始时挂一个，结束时取消。
 	const deadlines = createDeadlines({ ms: HUNG_MS, onFire: (name) => router.onDeadline(name) });
-	const server = createServer({ store, commands: queue, router, deadlines });
+	const server = createServer({ store, commands: queue, router, deadlines, wake: WAKE });
 
 	await new Promise((resolve) => server.listen(PORT, HOST, resolve));
 	console.log(`pi-supervisor 监听 http://${HOST}:${PORT}`);

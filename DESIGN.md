@@ -122,7 +122,20 @@ tool_execution_end   → deadlines.disarm(name)  // clearTimeout
 不这么做，台账服务跑一天后台账里全是已关闭的会话，监工对着死会话下令。
 目标保留当记录（这一轮干完的是什么）。
 
-## 12. 命令通道
+## 12. 叫醒监工（wake）
+
+配 `SUPERVISOR_WAKE=<监工名>`，一产生异常就 `commands.push(wake, {action:"wake", text: 材料})`，
+插件收到 `wake` → `sendMessage({triggerTurn:true})` 把材料注入会话 → 监工 agent 被叫醒。
+
+为什么必须有：命令只能推到**被监管会话**，监工这边是"主动去拉"。监工的回合一旦结束，
+就没人去 `watch` —— 回调永远回不到它手上，只能拿脚本顶班（而脚本只会机械重复）。
+
+## 12.1 硬拦机械重复
+
+`continue` 的同一句话、且 `prev.rounds === task.rounds`（发完之后一个回合都没跑完）→ 409，不推。
+机械空转不是"监工懒"，是平台该拦住的事。
+
+## 13. 命令通道
 
 | 命令 | 插件动作 |
 |---|---|
@@ -134,7 +147,7 @@ tool_execution_end   → deadlines.disarm(name)  // clearTimeout
 - 断线退避重连 1s → 2s → … → 30s，连上即重置
 - 未做：跨 agent 派活
 
-## 13. 测试
+## 14. 测试
 
 `npm test` —— 182 个用例，5 秒左右，`src/` 全部 100% 行（CLI 98.6%）。
 
@@ -149,7 +162,7 @@ tool_execution_end   → deadlines.disarm(name)  // clearTimeout
 子进程只允许 `process.execPath`（我们自己的 CLI / daemon）；
 `test/no-real-pi.test.js` 静态扫全目录兜底：谁在测试里起真 pi，测试就红。
 
-## 14. 文件职责
+## 15. 文件职责
 
 | 文件 | 职责 |
 |---|---|
@@ -173,7 +186,7 @@ pi-supervisor serve | status | blocked | watch [秒]
                abort <name> "原因" | keep <name> "原因"
 ```
 
-## 15. 已知缺口
+## 16. 已知缺口
 
 - **台账不落盘**：台账服务一重启，`objective` / `supervised` 全丢，
   插件重连后静默不再报警——你以为还在监管，其实已经不吭声了

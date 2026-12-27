@@ -1,6 +1,7 @@
 import http from "node:http";
 import { ingest } from "./ingest.js";
 import { CommandQueue } from "./commands.js";
+import { buildReview } from "./supervisor.js";
 
 const json = (res, status, obj) => {
 	res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
@@ -36,12 +37,28 @@ export function createServer({
 	commands = new CommandQueue(),
 	router = null,
 	deadlines = null,
+	wake = "",
 } = {}) {
 	/** 异常流水（内存，重启清空）。只给监工读，不推给任何人。 */
 	const anomalies = [];
 	store.on("anomaly", (a) => {
 		anomalies.push(a);
 		if (anomalies.length > 500) anomalies.shift();
+	});
+
+	// 主动叫醒监工：把材料推给监工会话，插件收到就注入并触发一轮。
+	// 不这么做，监工的回合结束后就没人来 watch —— 回调永远回不到它手上。
+	store.on("anomaly", (a) => {
+		if (!wake || a.name === wake) return;
+		const t = store.get(a.name);
+		if (!t) return;
+		let text;
+		try {
+			text = buildReview(t, { scenario: a.scenario, detail: a.detail });
+		} catch {
+			text = `问题 #${a.seq} ${a.name} ${a.scenario} ${a.detail}`;
+		}
+		commands.push(wake, { action: "wake", text: `问题 #${a.seq}\n${text}` });
 	});
 
 	/** name -> 活着的 SSE 连接 */
@@ -199,8 +216,24 @@ export function createServer({
 
 			if (action === "continue") {
 				const text = String(body.text || body.reason || "继续。").trim() || "继续。";
+				const task = store.get(name);
+				const prev = task.judged;
+				// 硬拦机械重复：同一句话、且发完之后一个回合都没跑完 → 409，不推。
+				// 宁可让监工重写一条，也不许它把同一句话再灌一遍。
+				if (prev?.decision === "continue" && prev.reason === text && (prev.rounds ?? -1) === (task.rounds ?? 0)) {
+					return json(res, 409, {
+						ok: false,
+						error: "重复指令：这条已经发过，而且之后没有新回合。换个具体的，或先 review 看最新材料。",
+					});
+				}
 				commands.push(name, { action: "continue", text });
-				store.setJudged(name, { decision: "continue", reason: text, at: Date.now(), by: "supervisor" });
+				store.setJudged(name, {
+					decision: "continue",
+					reason: text,
+					at: Date.now(),
+					by: "supervisor",
+					rounds: task.rounds ?? 0,
+				});
 				return json(res, 200, { ok: true, name, decision: "continue" });
 			}
 

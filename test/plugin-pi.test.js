@@ -323,3 +323,27 @@ describe("插件生命周期", () => {
 		assert.equal(t.result, "assistant 说的");
 	});
 });
+
+describe("叫醒监工（wake）", () => {
+	test("wake → 把异常材料注入会话并触发一轮", async () => {
+		const d = await bootDaemon();
+		process.env.SUPERVISOR_URL = d.base;
+		process.env.SUPERVISOR_NAME = "pi-boss";
+		const plugin = await load();
+		const fake = makeMockPi();
+		plugin(fake.pi);
+		await fake.fire("session_start");
+
+		await waitFor(() => (d.server.streams.get("pi-boss")?.size ?? 0) > 0, { label: "SSE 连上" });
+		d.server.commands.push("pi-boss", { action: "wake", text: "问题 #1\n目标: 跑通测试" });
+
+		await waitFor(() => fake.sent.length === 1, { label: "wake 注入" });
+		assert.equal(fake.sent[0].opts.triggerTurn, true, "要真的触发一轮，不是只显示");
+		assert.match(fake.sent[0].msg.content, /问题 #1/);
+		assert.match(fake.sent[0].msg.content, /跑通测试/);
+
+		// 收尾：不关掉 SSE 长连接和服务，测试进程会一直挂着
+		await fake.sessionShutdown();
+		await d.close();
+	});
+});

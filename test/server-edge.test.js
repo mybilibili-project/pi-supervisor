@@ -210,3 +210,102 @@ describe("监管关系的生与死", () => {
 		}
 	});
 });
+
+describe("叫醒监工（wake）", () => {
+	test("产生异常 → 监工会话收到 wake，材料齐全", async () => {
+		const d = await bootDaemon({ wake: "pi-boss" });
+		try {
+			await post(d.base, "/api/report", { name: "pi-a", event: "register" });
+			await post(d.base, "/api/tasks/pi-a/supervise", { objective: "跑通测试" });
+			await post(d.base, "/api/report", { name: "pi-a", event: "round", rounds: 2, text: "改完了" });
+
+			const { json } = await get(d.base, "/api/commands?name=pi-boss");
+			assert.equal(json.commands.length, 1);
+			assert.equal(json.commands[0].action, "wake");
+			assert.match(json.commands[0].text, /问题 #1/);
+			assert.match(json.commands[0].text, /目标: 跑通测试/);
+			assert.match(json.commands[0].text, /改完了/);
+			assert.match(json.commands[0].text, /continue pi-a/);
+		} finally {
+			await d.close();
+		}
+	});
+
+	test("没配 wake：什么都不推（只能自己 watch）", async () => {
+		const d = await bootDaemon();
+		try {
+			await post(d.base, "/api/report", { name: "pi-a", event: "register" });
+			await post(d.base, "/api/tasks/pi-a/supervise", { objective: "g" });
+			await post(d.base, "/api/report", { name: "pi-a", event: "round", rounds: 1, text: "x" });
+			const { json } = await get(d.base, "/api/commands?name=pi-boss");
+			assert.equal(json.commands.length, 0);
+		} finally {
+			await d.close();
+		}
+	});
+
+	test("监工自己的回合异常不会再叫醒自己（不死循环）", async () => {
+		const d = await bootDaemon({ wake: "pi-boss" });
+		try {
+			await post(d.base, "/api/report", { name: "pi-boss", event: "register" });
+			await post(d.base, "/api/tasks/pi-boss/supervise", { objective: "自己" });
+			await post(d.base, "/api/report", { name: "pi-boss", event: "round", rounds: 1, text: "x" });
+			const { json } = await get(d.base, "/api/commands?name=pi-boss");
+			assert.equal(json.commands.length, 0);
+		} finally {
+			await d.close();
+		}
+	});
+});
+
+describe("禁止机械重复指令", () => {
+	test("同一句话、期间没有新回合 → 409，不推", async () => {
+		const d = await bootDaemon();
+		try {
+			await post(d.base, "/api/report", { name: "pi-a", event: "register" });
+			await post(d.base, "/api/tasks/pi-a/supervise", { objective: "g" });
+			await post(d.base, "/api/report", { name: "pi-a", event: "round", rounds: 1, text: "x" });
+
+			const a = await post(d.base, "/api/tasks/pi-a/continue", { text: "做 A" });
+			assert.equal(a.status, 200);
+			await get(d.base, "/api/commands?name=pi-a"); // 取走
+
+			const b = await post(d.base, "/api/tasks/pi-a/continue", { text: "做 A" });
+			assert.equal(b.status, 409);
+			assert.match(b.json.error, /重复指令/);
+			const { json } = await get(d.base, "/api/commands?name=pi-a");
+			assert.equal(json.commands.length, 0, "重复的那条不该被推下去");
+		} finally {
+			await d.close();
+		}
+	});
+
+	test("跑完一个新回合之后，同一句话可以再发（真到了下一步）", async () => {
+		const d = await bootDaemon();
+		try {
+			await post(d.base, "/api/report", { name: "pi-a", event: "register" });
+			await post(d.base, "/api/tasks/pi-a/supervise", { objective: "g" });
+			await post(d.base, "/api/report", { name: "pi-a", event: "round", rounds: 1, text: "x" });
+			await post(d.base, "/api/tasks/pi-a/continue", { text: "做 A" });
+
+			await post(d.base, "/api/report", { name: "pi-a", event: "round", rounds: 2, text: "A 做完了" });
+			const c = await post(d.base, "/api/tasks/pi-a/continue", { text: "做 A" });
+			assert.equal(c.status, 200, "有新回合就不算重复");
+		} finally {
+			await d.close();
+		}
+	});
+
+	test("不同的话永远放行", async () => {
+		const d = await bootDaemon();
+		try {
+			await post(d.base, "/api/report", { name: "pi-a", event: "register" });
+			await post(d.base, "/api/tasks/pi-a/supervise", { objective: "g" });
+			await post(d.base, "/api/tasks/pi-a/continue", { text: "做 A" });
+			const b = await post(d.base, "/api/tasks/pi-a/continue", { text: "做 B" });
+			assert.equal(b.status, 200);
+		} finally {
+			await d.close();
+		}
+	});
+});

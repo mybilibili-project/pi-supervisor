@@ -139,6 +139,18 @@ export default function (pi) {
 				}
 				continue;
 			}
+			// 台账服务叫醒监工：把异常材料塞进会话，触发一轮
+			if (c.action === "wake") {
+				try {
+					pi.sendMessage(
+						{ customType: "supervisor", content: c.text || "有异常", display: true },
+						{ triggerTurn: true },
+					);
+				} catch {
+					/* 忽略 */
+				}
+				continue;
+			}
 			// 监工下令继续：只注入【一句】具体指令，不重发目标全文
 			if (c.action === "continue") {
 				try {
