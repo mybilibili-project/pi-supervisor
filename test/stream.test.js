@@ -82,6 +82,24 @@ describe("命令通道（SSE 推送）", () => {
 		}
 	});
 
+	test("已经推过去的命令不再留在队列里（否则重连会重复投递）", async () => {
+		const d = await bootDaemon();
+		const s = await openStream(d.base, "pi-a");
+		try {
+			await post(d.base, "/api/report", { name: "pi-a", event: "register", objective: "g" });
+			await post(d.base, "/api/tasks/pi-a/continue", { text: "下一步" });
+
+			const evt = await within(500, s.next());
+			assert.equal(evt.commands[0].action, "continue");
+
+			const { json } = await get(d.base, "/api/commands?name=pi-a");
+			assert.equal(json.commands.length, 0, "已经推过去的不该还排队——重连会再投一次");
+		} finally {
+			s.close();
+			await d.close();
+		}
+	});
+
 	test("离线期间下的令：连上时立刻补发，不丢", async () => {
 		const d = await bootDaemon();
 		try {

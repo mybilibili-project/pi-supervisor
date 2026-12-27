@@ -61,23 +61,34 @@ export function createServer({
 				? `${a.name}: ${a.detail}`
 				: `${a.name} 停了，最后一句：\n${String(t.lastText || "").trim() || "(它没说话)"}`;
 		log(`[叫醒] -> ${supervisor}（连接 ${streams.get(supervisor)?.size || 0} 条）`);
-		commands.push(supervisor, { action: "wake", text });
+		send(supervisor, { action: "wake", text });
 	});
 
 	/** name -> 活着的 SSE 连接 */
 	const streams = new Map();
 	const writeCommands = (res, list) => res.write(`data: ${JSON.stringify({ commands: list })}\n\n`);
-	const unsubscribe = commands.subscribe((name, cmd) => {
+
+	/**
+	 * 发一条命令：有连接就当场推，没有才排队等它连上补发。
+	 * 二选一——两边都做就会重复投递（监工重连后收到一条早就处理过的 wake，踩过）。
+	 */
+	const send = (name, cmd) => {
+		const item = { ...cmd, at: Date.now() };
 		const set = streams.get(name);
-		if (!set) return;
-		for (const r of set) {
-			try {
-				writeCommands(r, [cmd]);
-			} catch {
-				// 连接已断，close 事件会收拾
+		if (set && set.size) {
+			let sent = 0;
+			for (const r of set) {
+				try {
+					writeCommands(r, [item]);
+					sent += 1;
+				} catch {
+					// 连接已断，close 事件会收拾
+				}
 			}
+			if (sent) return { delivered: true, queued: 0 };
 		}
-	});
+		return { delivered: false, queued: commands.push(name, cmd) };
+	};
 
 	const server = http.createServer(async (req, res) => {
 		const url = new URL(req.url, "http://localhost");
@@ -152,7 +163,7 @@ export function createServer({
 			if (req.method === "DELETE") {
 				const prev = supervisor;
 				supervisor = "";
-				if (prev) commands.push(prev, { action: "unbind", text: "已解绑，你不再是监工" });
+				if (prev) send(prev, { action: "unbind", text: "已解绑，你不再是监工" });
 				return json(res, 200, { ok: true, supervisor: "" });
 			}
 			if (req.method === "POST") {
@@ -167,7 +178,7 @@ export function createServer({
 				const prev = supervisor;
 				supervisor = name;
 				// 顶掉旧的：告诉它一声，别让它以为还在监听
-				if (prev && prev !== name) commands.push(prev, { action: "unbind", text: `监工已换给 ${name}` });
+				if (prev && prev !== name) send(prev, { action: "unbind", text: `监工已换给 ${name}` });
 				return json(res, 200, { ok: true, supervisor, replaced: prev && prev !== name ? prev : "" });
 			}
 		}
@@ -217,7 +228,7 @@ export function createServer({
 			} catch {
 				body = {};
 			}
-			const queued = commands.push(name, { action: "abort" });
+			const { queued } = send(name, { action: "abort" });
 			// 中止是终态：目标和监管关系一起解除，之后这个会话再来回合也不打扰监工
 			store.upsert(name, { objective: null, supervised: false });
 			// 和其它处置一样记一笔：谁、什么时候、为什么决定中止
@@ -265,7 +276,7 @@ export function createServer({
 						error: "重复指令：这条已经发过，而且之后没有新回合。换个具体的，或先 review 看最新材料。",
 					});
 				}
-				commands.push(name, { action: "continue", text });
+				send(name, { action: "continue", text });
 				store.setJudged(name, {
 					decision: "continue",
 					reason: text,
@@ -277,7 +288,7 @@ export function createServer({
 			}
 
 			if (action === "done") {
-				commands.push(name, { action: "done" });
+				send(name, { action: "done" });
 				store.setJudged(name, { decision: "done", reason: String(body.reason || ""), at: Date.now(), by: "supervisor" });
 				// 目标留着当记录（谁做完了什么），但不再监管
 				store.upsert(name, { supervised: false });
@@ -307,8 +318,8 @@ export function createServer({
 		json(res, 404, { ok: false, error: "not found" });
 	});
 
-	server.on("close", () => unsubscribe());
 	server.commands = commands;
+	server.send = send;
 	server.streams = streams;
 	return server;
 }

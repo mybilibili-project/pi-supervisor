@@ -292,6 +292,9 @@ describe("插件生命周期", () => {
 		);
 
 		await fake.fire("session_shutdown");
+		// 服务端要先把连接收掉，之后的命令才会进队列（有连接时是直接推的）
+		await waitFor(() => !(d.server.streams.get("pi-l1")?.size ?? 0), { label: "连接已收" });
+
 		await post(d.base, "/api/tasks/pi-l1/abort", {});
 		await sleep(150);
 
@@ -335,7 +338,7 @@ describe("叫醒监工（wake）", () => {
 		await fake.fire("session_start");
 
 		await waitFor(() => (d.server.streams.get("pi-boss")?.size ?? 0) > 0, { label: "SSE 连上" });
-		d.server.commands.push("pi-boss", { action: "wake", text: "问题 #1\n目标: 跑通测试" });
+		d.server.send("pi-boss", { action: "wake", text: "问题 #1\n目标: 跑通测试" });
 
 		await waitFor(() => fake.sent.length === 1, { label: "wake 注入" });
 		assert.equal(fake.sent[0].opts.triggerTurn, true, "要真的触发一轮，不是只显示");
@@ -388,8 +391,8 @@ describe("投递：忙时攒着，空下来合并", () => {
 
 		// 忙起来了
 		await fake.fire("agent_start");
-		d.server.commands.push("pi-w1", { action: "wake", text: "第一条" });
-		d.server.commands.push("pi-w1", { action: "wake", text: "第二条" });
+		d.server.send("pi-w1", { action: "wake", text: "第一条" });
+		d.server.send("pi-w1", { action: "wake", text: "第二条" });
 		await sleep(150);
 		assert.equal(fake.sent.length, 0, "忙的时候一条都不许塞");
 
@@ -417,7 +420,7 @@ describe("投递：忙时攒着，空下来合并", () => {
 		await fake.fire("session_start");
 		await waitFor(() => (d.server.streams.get("pi-w2")?.size ?? 0) > 0, { label: "SSE 连上" });
 
-		d.server.commands.push("pi-w2", { action: "wake", text: "马上" });
+		d.server.send("pi-w2", { action: "wake", text: "马上" });
 		await waitFor(() => fake.sent.length === 1, { label: "立刻投递" });
 		assert.equal(fake.sent[0].msg.content, "马上");
 
