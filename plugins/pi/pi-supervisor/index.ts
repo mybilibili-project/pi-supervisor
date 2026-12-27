@@ -83,11 +83,15 @@ export default function (pi) {
 		if (supervised() || shuttingDown || streamAbort) return;
 		const ac = new AbortController();
 		streamAbort = ac;
+		// 连接阶段超时：连不上/挂住的时候不能永远卡在 streamAbort 上，否则再也不重连
+		const connectTimer = setTimeout(() => ac.abort(), 10_000);
+		connectTimer.unref?.();
 		try {
 			const res = await fetch(`${BASE}/api/stream?name=${encodeURIComponent(name)}`, {
 				headers: { accept: "text/event-stream" },
 				signal: ac.signal,
 			});
+			clearTimeout(connectTimer);
 			if (!res.ok || !res.body) throw new Error(`stream ${res.status}`);
 			retryMs = RETRY_MIN_MS; // 连上了就重置退避
 			const reader = res.body.getReader();
@@ -115,6 +119,7 @@ export default function (pi) {
 		} catch {
 			// 连不上 / 被 abort：交给下面的重连逻辑
 		} finally {
+			clearTimeout(connectTimer);
 			streamAbort = null;
 		}
 		if (shuttingDown) return;
@@ -206,6 +211,9 @@ export default function (pi) {
 	pi.on("session_start", async (_event, ctx) => {
 		try {
 			liveCtx = ctx;
+			// 实例可能被复用（reload 后不一定重新构造模块）：这里必须把 shutdown 标记清回来，
+			// 否则 shuttingDown 永远为 true，命令通道再也不连（踩过）。
+			shuttingDown = false;
 			sessionId = ctx?.sessionManager?.getSessionId?.() || "";
 			sessionFile = ctx?.sessionManager?.getSessionFile?.() || "";
 			cwd = ctx?.sessionManager?.getCwd?.() || ctx?.cwd || "";

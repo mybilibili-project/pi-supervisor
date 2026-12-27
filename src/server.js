@@ -60,6 +60,7 @@ export function createServer({
 			a.scenario === "tool-stuck"
 				? `${a.name}: ${a.detail}`
 				: `${a.name} 停了，最后一句：\n${String(t.lastText || "").trim() || "(它没说话)"}`;
+		log(`[叫醒] -> ${supervisor}（连接 ${streams.get(supervisor)?.size || 0} 条）`);
 		commands.push(supervisor, { action: "wake", text });
 	});
 
@@ -137,6 +138,12 @@ export function createServer({
 			return json(res, 200, { anomalies: list });
 		}
 
+		// 调试：谁连着命令通道（排查"为什么推不过去"用）
+		if (req.method === "GET" && p === "/api/streams") {
+			const list = [...streams.entries()].map(([name, set]) => ({ name, connections: set.size }));
+			return json(res, 200, { ok: true, streams: list });
+		}
+
 		// 监工绑定：全机只有一个槽位，绑新的顶掉旧的。
 		if (p === "/api/supervisor") {
 			if (req.method === "GET") {
@@ -182,12 +189,14 @@ export function createServer({
 				streams.set(name, set);
 			}
 			set.add(res);
+			log(`[流] ${name} 连上（${set.size} 条连接）`);
 			// 连上来先把排队中的命令推过去（离线期间下的令不丢）
 			const queued = commands.drain(name);
 			if (queued.length) writeCommands(res, queued);
 			req.on("close", () => {
 				set.delete(res);
 				if (!set.size) streams.delete(name);
+				log(`[流] ${name} 断开（剩 ${set.size} 条）`);
 			});
 			return;
 		}

@@ -192,3 +192,28 @@ describe("空闲时不重发（和长轮询的差别）", () => {
 		}
 	});
 });
+
+describe("reload（shutdown 后又 start）", () => {
+	test("同一个插件实例：session_start 必须把通道重新连上", async () => {
+		const sse = await fakeSse(async () => {
+			/* 只保持连接，不写东西 */
+		});
+		try {
+			const plugin = await loadPlugin(sse.base, "pi-s7");
+			const fake = makeMockPi();
+			plugin(fake.pi);
+
+			await fake.fire("session_start");
+			await waitFor(() => sse.hits.length >= 1, { label: "第一次连上" });
+
+			// reload：先 shutdown 再 start（实例可能被复用）
+			await fake.fire("session_shutdown");
+			await fake.fire("session_start");
+			await waitFor(() => sse.hits.length >= 2, { timeoutMs: 5000, label: "reload 后重新连上" });
+
+			await fake.sessionShutdown();
+		} finally {
+			await sse.close();
+		}
+	});
+});
