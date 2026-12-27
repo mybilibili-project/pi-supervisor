@@ -325,29 +325,31 @@ export default function (pi) {
 		}
 	});
 
-	// /bind：把当前会话绑成监工（全机只有一个槽位，绑新的顶掉旧的）
+	// /bind：一条命令三个状态——绑自己 / 解绑 / 看当前
 	pi.registerCommand("bind", {
-		description: "把当前会话绑成监工：之后所有异常都会叫醒你（全机只有一个）",
-		handler: async (_args, ctx) => {
+		description: "把自己绑成监工（全机唯一）：/bind · /bind off · /bind status",
+		handler: async (args, ctx) => {
+			const a = String(args || "").trim().toLowerCase();
+			if (a === "off" || a === "unbind" || a === "none") {
+				const r = await call("DELETE", "/api/supervisor");
+				ctx?.ui?.notify?.(r?.ok ? "已解绑，现在没有监工" : "台账服务没起", r?.ok ? "info" : "warning");
+				return;
+			}
+			if (a === "status") {
+				const r = await call("GET", "/api/supervisor");
+				ctx?.ui?.notify?.(r?.supervisor ? `当前监工：${r.supervisor}` : "当前没有监工", "info");
+				return;
+			}
 			if (!name) return ctx?.ui?.notify?.("这个会话还没上报过，稍等一下再 /bind", "warning");
 			const r = await call("POST", "/api/supervisor", { name });
 			if (!r?.ok) return ctx?.ui?.notify?.("台账服务没起", "warning");
-			const tip = r.replaced ? `（顶掉了 ${r.replaced}）` : "";
-			ctx?.ui?.notify?.(`你是监工了：${name}${tip}`, "info");
-		},
-	});
-
-	pi.registerCommand("unbind", {
-		description: "解绑监工（只影响自己）",
-		handler: async (_args, ctx) => {
-			const r = await call("DELETE", "/api/supervisor");
-			ctx?.ui?.notify?.(r?.ok ? "已解绑" : "台账服务没起", r?.ok ? "info" : "warning");
+			ctx?.ui?.notify?.(`你是监工了：${name}${r.replaced ? `（顶掉了 ${r.replaced}）` : ""}`, "info");
 		},
 	});
 
 	// /supervise <目标>：登记目标 → 纳入监管；之后每个回合结束都由监工判断是否继续
 	pi.registerCommand("supervise", {
-		description: "把当前会话交给监工：目标写进台账，每回合结束由监工判断是否继续",
+		description: "纳入监管：/supervise [目标] · /supervise off",
 		handler: async (args, ctx) => {
 			const text = String(args || "").trim();
 			// 只有明确写 off/stop 才退出。空着不发目标 ≠ 退出——

@@ -112,20 +112,18 @@ if (cmd === "serve") {
 	await apiPost(`/api/tasks/${encodeURIComponent(name)}/supervise`, { objective });
 	console.log(objective ? `${name} 已纳入监管：${objective}` : `${name} 已纳入监管（没给目标，它自己发挥）`);
 } else if (cmd === "bind") {
-	// 全机只有一个监工槽位：绑新的顶掉旧的
-	const name = (args[0] || process.env.SUPERVISOR_NAME || "").trim();
-	if (!name) {
-		console.error('用法: pi-supervisor bind <name>（或在会话里敲 /bind）');
-		process.exit(1);
+	// 一条命令三个状态：bind <name> 绑 / bind off 解 / bind（或 status）看
+	const a = (args[0] || "").trim();
+	if (a === "off" || a === "unbind" || a === "none") {
+		await apiDelete("/api/supervisor");
+		console.log("已解绑，现在没有监工");
+	} else if (!a || a === "status") {
+		const r = await apiGet("/api/supervisor");
+		console.log(r.supervisor ? `当前监工：${r.supervisor}` : "当前没有监工");
+	} else {
+		const r = await apiPost("/api/supervisor", { name: a });
+		console.log(r.replaced ? `${r.supervisor} 成为监工（顶掉了 ${r.replaced}）` : `${r.supervisor} 成为监工`);
 	}
-	const r = await apiPost("/api/supervisor", { name });
-	console.log(r.replaced ? `${r.supervisor} 成为监工（顶掉了 ${r.replaced}）` : `${r.supervisor} 成为监工`);
-} else if (cmd === "unbind") {
-	const r = await apiDelete("/api/supervisor");
-	console.log(r.supervisor ? `已解绑，但 ${r.supervisor} 仍在…` : "已解绑，现在没有监工");
-} else if (cmd === "supervisor") {
-	const r = await apiGet("/api/supervisor");
-	console.log(r.supervisor || "(没有监工)");
 } else if (cmd === "abort") {
 	const [name, ...rest] = args;
 	if (!name) {
@@ -177,7 +175,7 @@ if (cmd === "serve") {
 	}
 } else {
 	console.log(
-		"用法: pi-supervisor <serve|status|blocked|watch [秒]|bind [name]|unbind|supervisor|supervise <name> [目标]|review <name>|abort <name> \"原因\"|continue <name> \"指令\"|done <name>|keep <name> \"原因\">",
+		"用法: pi-supervisor <serve|status|blocked|watch [秒]|bind [name|off|status]|supervise <name> [目标]|review <name>|abort <name> \"原因\"|continue <name> \"指令\"|done <name>|keep <name> \"原因\">",
 	);
 	process.exit(1);
 }

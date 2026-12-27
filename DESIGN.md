@@ -129,7 +129,7 @@ tool_execution_end   → deadlines.disarm(name)  // clearTimeout
 | 操作 | 结果 |
 |---|---|
 | `POST /api/supervisor {name}`（会话里 `/bind`） | 这个会话成为监工；旧的顶掉，旧的收到 `unbind` |
-| `DELETE /api/supervisor`（`/unbind`） | 槽位清空，异常不再叫醒任何人 |
+| `DELETE /api/supervisor`（`/bind off`） | 槽位清空，异常不再叫醒任何人 |
 | `GET /api/supervisor` | 当前监工是谁 |
 
 投递规则（抄 agentlink 的做法，但只在本机用）：

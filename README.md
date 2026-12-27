@@ -73,9 +73,7 @@ node src/index.js review pi-01a28d3b   # 给监工看的材料
 | `keep <name> "原因"` | 放过工具卡住 |
 | `continue <name> "指令"` | **让模型继续**：只注入这一句（同一句话、且它之后没有新动静 → 409） |
 | `done <name>` | 确认目标完成，解除监管 |
-| `bind [name]` | **绑监工**：全机只有一个槽位，绑新的顶掉旧的（会话里敲 `/bind`） |
-| `unbind` | 解绑，现在没有监工 |
-| `supervisor` | 当前监工是谁 |
+| `bind [name\|off\|status]` | **监工一条命令三个状态**：`bind <name>` 绑 / `bind off` 解 / `bind` 看（会话里 `/bind` 同理） |
 | `serve` | 起守护进程 |
 
 ## 监工

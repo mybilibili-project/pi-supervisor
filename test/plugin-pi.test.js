@@ -349,6 +349,33 @@ describe("叫醒监工（wake）", () => {
 		await fake.sessionShutdown();
 		await d.close();
 	});
+
+	test("/bind status 看当前，/bind off 解绑（不再有单独的 /unbind）", async () => {
+		const d = await bootDaemon();
+		process.env.SUPERVISOR_URL = d.base;
+		process.env.SUPERVISOR_NAME = "pi-boss";
+		const plugin = await load();
+		const fake = makeMockPi();
+		plugin(fake.pi);
+		await fake.fire("session_start");
+		await waitFor(async () => (await get(d.base, "/api/tasks/pi-boss")).status === 200, { label: "上报" });
+
+		assert.equal(fake.commands.has("unbind"), false, "只留一条 /bind");
+		const def = fake.commands.get("bind");
+
+		await def.handler("", fake.ctx);
+		assert.equal((await get(d.base, "/api/supervisor")).json.supervisor, "pi-boss");
+
+		await def.handler("status", fake.ctx);
+		assert.match(fake.notices.at(-1), /当前监工：pi-boss/);
+
+		await def.handler("off", fake.ctx);
+		assert.equal((await get(d.base, "/api/supervisor")).json.supervisor, "");
+		assert.match(fake.notices.at(-1), /已解绑/);
+
+		await fake.sessionShutdown();
+		await d.close();
+	});
 });
 
 describe("绑定监工（/bind）", () => {

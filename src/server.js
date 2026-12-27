@@ -247,8 +247,12 @@ export function createServer({
 				body = {};
 			}
 			// 会话还没上报过也能先登记（重启后台账是空的，这时候不能拒）
-			// 目标可以空：纳入监管就够了
+			// 目标可以空：纳入监管就够了；off/stop = 解除监管
 			const objective = String(body.objective || "").trim();
+			if (objective === "off" || objective === "stop") {
+				store.upsert(name, { objective: "", supervised: false, judged: null });
+				return json(res, 200, { ok: true, name, released: true });
+			}
 			store.upsert(name, { objective, supervised: true, judged: null });
 			return json(res, 200, { ok: true, name, objective });
 		}

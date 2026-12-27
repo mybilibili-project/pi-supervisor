@@ -399,3 +399,22 @@ describe("监工槽位：全机只有一个", () => {
 		}
 	});
 });
+
+describe("supervise off = 解除监管", () => {
+	test("目标写 off：supervised 置 false，目标清空", async () => {
+		const d = await bootDaemon();
+		try {
+			await post(d.base, "/api/report", { name: "pi-a", event: "register" });
+			await post(d.base, "/api/tasks/pi-a/supervise", { objective: "做点事" });
+			assert.equal((await get(d.base, "/api/tasks/pi-a")).json.supervised, true);
+
+			const r = await post(d.base, "/api/tasks/pi-a/supervise", { objective: "off" });
+			assert.equal(r.json.released, true);
+			const t = (await get(d.base, "/api/tasks/pi-a")).json;
+			assert.equal(t.supervised, false);
+			assert.equal(t.objective, "");
+		} finally {
+			await d.close();
+		}
+	});
+});
