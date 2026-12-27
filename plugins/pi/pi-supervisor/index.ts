@@ -155,17 +155,27 @@ export default function (pi) {
 
 	function flush() {
 		if (!idle || hold.length === 0) return;
-		const text = hold.splice(0).join("\n\n");
+		const text = hold.splice(0).map((x) => x.text).join("\n\n");
 		try {
 			pi.sendMessage({ customType: "supervisor", content: text, display: true }, { triggerTurn: true });
 			idle = false; // 触发新一轮：agent_start 还会确认一次，这里先挡住同一 tick 连发
 		} catch {
-			hold.unshift(text);
+			hold.unshift({ from: "", text });
 		}
 	}
 
-	function enqueue(text) {
-		hold.push(String(text || "").trim() || "接着干。");
+	/**
+	 * 排队。同一个来源只留最新一条：监工空着的这一个小时里，
+	 * 同一个 worker 停了 13 次，13 条"它停了"一起涌进来等于没看（踩过）。
+	 */
+	function enqueue(text, from) {
+		const body = String(text || "").trim() || "接着干。";
+		const key = from || "";
+		if (key) {
+			const i = hold.findIndex((x) => x.from === key);
+			if (i >= 0) hold.splice(i, 1);
+		}
+		hold.push({ from: key, text: body });
 		flush();
 	}
 
@@ -193,7 +203,7 @@ export default function (pi) {
 			}
 			// 台账服务叫醒监工：把材料排队，空下来就投
 			if (c.action === "wake") {
-				enqueue(c.text || "有异常");
+				enqueue(c.text || "有异常", c.from);
 				continue;
 			}
 			// 监工下令继续：只注入【一句】具体指令，不重发目标全文

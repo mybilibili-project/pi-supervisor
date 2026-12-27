@@ -61,7 +61,7 @@ export function createServer({
 				? `${a.name}: ${a.detail}`
 				: `${a.name} 停了，最后一句：\n${String(t.lastText || "").trim() || "(它没说话)"}`;
 		log(`[叫醒] -> ${supervisor}（连接 ${streams.get(supervisor)?.size || 0} 条）`);
-		send(supervisor, { action: "wake", text });
+		send(supervisor, { action: "wake", text, from: a.name });
 	});
 
 	/** name -> 活着的 SSE 连接 */

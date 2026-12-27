@@ -410,6 +410,32 @@ describe("投递：忙时攒着，空下来合并", () => {
 		await d.close();
 	});
 
+	test("同一个 worker 连停 3 次：只投最新一条（旧的全过期）", async () => {
+		const d = await bootDaemon();
+		process.env.SUPERVISOR_URL = d.base;
+		process.env.SUPERVISOR_NAME = "pi-w3";
+		const plugin = await load();
+		const fake = makeMockPi();
+		plugin(fake.pi);
+		await fake.fire("session_start");
+		await waitFor(() => (d.server.streams.get("pi-w3")?.size ?? 0) > 0, { label: "SSE 连上" });
+
+		await fake.fire("agent_start");
+		for (const t of ["第一次停", "第二次停", "第三次停"]) {
+			d.server.send("pi-w3", { action: "wake", text: `pi-a 停了：${t}`, from: "pi-a" });
+		}
+		await sleep(150);
+		assert.equal(fake.sent.length, 0, "忙的时候不投");
+
+		await fake.fire("agent_settled");
+		await waitFor(() => fake.sent.length === 1, { label: "只投一条" });
+		assert.match(fake.sent[0].msg.content, /第三次停/);
+		assert.doesNotMatch(fake.sent[0].msg.content, /第一次停/, "旧的全过期，不该一起塞进来");
+
+		await fake.sessionShutdown();
+		await d.close();
+	});
+
 	test("空闲时立刻投", async () => {
 		const d = await bootDaemon();
 		process.env.SUPERVISOR_URL = d.base;
