@@ -108,9 +108,9 @@ if (cmd === "serve") {
 	// 登记目标：不用去被监管会话里敲 /supervise
 	const name = args[0];
 	const objective = args.slice(1).join(" ").trim();
-	if (!name || !objective) usage("supervise <name> \"目标\"");
+	if (!name) usage('supervise <name> [目标]');
 	await apiPost(`/api/tasks/${encodeURIComponent(name)}/supervise`, { objective });
-	console.log(`${name} 已纳入监管：${objective}`);
+	console.log(objective ? `${name} 已纳入监管：${objective}` : `${name} 已纳入监管（没给目标，它自己发挥）`);
 } else if (cmd === "bind") {
 	// 全机只有一个监工槽位：绑新的顶掉旧的
 	const name = (args[0] || process.env.SUPERVISOR_NAME || "").trim();
@@ -177,7 +177,7 @@ if (cmd === "serve") {
 	}
 } else {
 	console.log(
-		"用法: pi-supervisor <serve|status|blocked|watch [秒]|bind [name]|unbind|supervisor|supervise <name> \"目标\"|review <name>|abort <name> \"原因\"|continue <name> \"指令\"|done <name>|keep <name> \"原因\">",
+		"用法: pi-supervisor <serve|status|blocked|watch [秒]|bind [name]|unbind|supervisor|supervise <name> [目标]|review <name>|abort <name> \"原因\"|continue <name> \"指令\"|done <name>|keep <name> \"原因\">",
 	);
 	process.exit(1);
 }

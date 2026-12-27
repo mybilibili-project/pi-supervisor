@@ -227,8 +227,8 @@ export function createServer({
 			} catch {
 				body = {};
 			}
+			// 目标可以空：纳入监管就够了
 			const objective = String(body.objective || "").trim();
-			if (!objective) return json(res, 400, { ok: false, error: "objective required" });
 			store.upsert(name, { objective, supervised: true, judged: null });
 			return json(res, 200, { ok: true, name, objective });
 		}

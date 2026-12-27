@@ -340,18 +340,15 @@ export default function (pi) {
 				ctx.ui.notify("已退出监管。", "info");
 				return;
 			}
-			if (!text) {
-				ctx.ui.notify("用法：/supervise <目标>    （/supervise off 退出监管）", "info");
-				return;
-			}
-			objective = text;
+			// 目标可以空：纳入监管就够了，它自己发挥，停了就把最后一句喂给监工
+			objective = text || null;
 			rounds = 0;
 			const r = await report({ event: "register", objective });
 			if (!r) {
 				ctx.ui.notify("台账服务没起（127.0.0.1:7788），目标没登记上", "warning");
 				return;
 			}
-			ctx.ui.notify(`已交给监工，目标：${text.slice(0, 60)}`, "info");
+			ctx.ui.notify(text ? `已交给监工，目标：${text.slice(0, 60)}` : "已交给监工（没给目标，它自己发挥）", "info");
 		},
 	});
 }

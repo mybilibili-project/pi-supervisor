@@ -8,7 +8,8 @@ export default {
 	trigger: "event",
 	on: "round",
 	// 只有"正在被监管"的会话才打扰监工：done 过的会话保留目标当记录，但不再问
-	requires: (t) => Boolean(t?.objective) && t?.supervised !== false,
+	// 只看"在不在监管中"，不看有没有目标：没目标也能让它自己发挥
+	requires: (t) => t?.supervised === true,
 	subject: (t) => t.rounds || 1, // 只用来吞掉重复上报，不对外叫"回合"
 	detail: () => "停了，最后一句在下面",
 	review: (t) => {

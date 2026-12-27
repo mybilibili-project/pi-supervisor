@@ -427,7 +427,7 @@ describe("投递：忙时攒着，空下来合并", () => {
 });
 
 describe("/supervise 的参数", () => {
-	test("空参数只提示用法，绝不退出监管（这是之前的坑）", async () => {
+	test("空参数：纳入监管但没目标，绝不退出（这是之前的坑）", async () => {
 		const d = await bootDaemon();
 		process.env.SUPERVISOR_URL = d.base;
 		process.env.SUPERVISOR_NAME = "pi-sv";
@@ -441,10 +441,12 @@ describe("/supervise 的参数", () => {
 		await def.handler("把持久化补完", fake.ctx);
 		assert.equal((await get(d.base, "/api/tasks/pi-sv")).json.objective, "把持久化补完");
 
-		// 关键：空参数不该动监管关系
+		// 关键：空参数不该退出监管，只是把目标清空（让它自己发挥）
 		await def.handler("", fake.ctx);
-		assert.equal((await get(d.base, "/api/tasks/pi-sv")).json.objective, "把持久化补完", "空参数不许退出监管");
-		assert.match(fake.notices.at(-1), /用法/, "只提示用法");
+		const t = (await get(d.base, "/api/tasks/pi-sv")).json;
+		assert.equal(t.supervised, true, "空参数不许退出监管");
+		assert.equal(t.objective, "", "没给目标");
+		assert.match(fake.notices.at(-1), /自己发挥/);
 
 		// 明确写 off 才退出
 		await def.handler("off", fake.ctx);

@@ -58,10 +58,11 @@ describe("tool-stuck", () => {
 });
 
 describe("agent-stopped", () => {
-	test("没登记目标 → requires false", () => {
-		assert.equal(roundReview.requires({}), false);
-		assert.equal(roundReview.requires({ objective: null }), false);
-		assert.equal(roundReview.requires({ objective: "统一 seen" }), true);
+	test("只看在不在监管中，不看有没有目标", () => {
+		assert.equal(roundReview.requires({}), false, "没登记 → 不打扰");
+		assert.equal(roundReview.requires({ supervised: false }), false, "解除监管 → 不打扰");
+		assert.equal(roundReview.requires({ supervised: true }), true);
+		assert.equal(roundReview.requires({ supervised: true, objective: "" }), true, "没给目标也能自己发挥");
 	});
 
 	test("detail 只说停了，不提回合", () => {

@@ -84,7 +84,7 @@ describe("问题队列上限", () => {
 		const d = await bootDaemon();
 		try {
 			// 直接喂 router，不走 HTTP（500 多次请求太慢）
-			d.store.upsert("pi-a", { objective: "g" });
+			d.store.upsert("pi-a", { objective: "g", supervised: true });
 			for (let i = 1; i <= 505; i++) {
 				d.store.upsert("pi-a", { rounds: i });
 				d.router.onEvent(d.store.get("pi-a"), "round");
@@ -116,12 +116,15 @@ describe("监工登记目标（supervise 端点）", () => {
 		}
 	});
 
-	test("空目标 → 400", async () => {
+	test("空目标也能纳入监管（让它自己发挥）", async () => {
 		const d = await bootDaemon();
 		try {
 			await post(d.base, "/api/report", { name: "pi-a", event: "register" });
 			const r = await post(d.base, "/api/tasks/pi-a/supervise", { objective: "   " });
-			assert.equal(r.status, 400);
+			assert.equal(r.status, 200);
+			const t = (await get(d.base, "/api/tasks/pi-a")).json;
+			assert.equal(t.supervised, true);
+			assert.equal(t.objective, "");
 		} finally {
 			await d.close();
 		}

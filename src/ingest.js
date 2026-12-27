@@ -57,7 +57,8 @@ export function ingest(store, report, nowMs = Date.now()) {
 		// 登记目标：目标只在监工台账里，模型侧不常驻
 		case "register":
 			patch.objective = String(report.objective || "");
-			patch.supervised = Boolean(report.objective);
+			// 登记 = 纳入监管。目标可以空：没目标就让它自己发挥，停了照样喂给监工。
+			patch.supervised = true;
 			patch.rounds = 0;
 			patch.lastAnomalyKey = null;
 			patch.state = "idle";
